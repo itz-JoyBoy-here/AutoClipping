@@ -118,6 +118,7 @@ class Send(unittest.TestCase):
         Collector.code = 200
         self.srv = http.server.HTTPServer(('127.0.0.1', 0), Collector)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
         self.addCleanup(self.srv.shutdown)
         self.url = f'http://127.0.0.1:{self.srv.server_port}/'
 

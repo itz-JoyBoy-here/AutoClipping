@@ -167,6 +167,7 @@ def cloud_complete(prompt, budget=250, temperature=.25, json_mode=True):
         except urllib.error.HTTPError as e:
             last = e
             if e.code == 400 and json_mode:
+                e.close()
                 json_mode = False                      # some providers or models reject response_format
                 continue
             if e.code == 429 and attempt < 2:
@@ -174,6 +175,7 @@ def cloud_complete(prompt, budget=250, temperature=.25, json_mode=True):
                     wait = min(10, float(e.headers.get('Retry-After') or 2))
                 except (TypeError, ValueError):
                     wait = 2
+                e.close()
                 time.sleep(wait)
                 continue
             break
@@ -184,7 +186,10 @@ def cloud_complete(prompt, budget=250, temperature=.25, json_mode=True):
                 continue
             break
     code = f'HTTP {last.code}' if isinstance(last, urllib.error.HTTPError) else type(last).__name__
-    raise RuntimeError(f'Cloud AI request failed ({code}): ' + _scrub(last, cfg['api_key']))
+    msg = _scrub(last, cfg['api_key'])
+    if isinstance(last, urllib.error.HTTPError):
+        last.close()
+    raise RuntimeError(f'Cloud AI request failed ({code}): ' + msg)
 
 
 def complete(model, payload):

@@ -48,7 +48,7 @@ STEP 5. SHORTCUT AND OPEN IT (always do this, do not ask)
 - Then confirm with me in one line that the page is open. If it did not open, open it again; only as a last resort tell me: "Is link ko Chrome mein kholo: http://127.0.0.1:8770".
 
 STEP 6. QUICK TEST (automatic, about a minute, a few MB)
-POST http://127.0.0.1:8770/make with {"url":"https://www.youtube.com/watch?v=QdBZY2fkU-0","count":1,"min_len":12,"max_len":20,"layout":"blur","mode":"fast"} . Poll GET /make/<job> every 5 s until "done". Tell me in one line that 1 clip was made and where to see it (My clips).
+POST http://127.0.0.1:8770/make with {"url":"https://www.youtube.com/watch?v=QdBZY2fkU-0","count":1,"min_len":12,"max_len":20,"layout":"blur","mode":"fast"} . Poll GET /make/<job> every 5 s, for at most 10 minutes. Stop at the first terminal status: if it is "error", tell me the error text in one line and do NOT say a clip was made; if it is "done" but "clips" is empty, tell me no clip was made; if "done" and "clips" has at least one clip, tell me in one line that it was made and where to see it (My clips). If it is still running after 10 minutes, say so and stop.
 
 STEP 7. OPTIONAL EXTRAS (tell me, do not install unless I say yes)
 - Free online AI (makes a slow PC fast): left sidebar -> Settings -> AI key (free) -> Groq or Google Gemini -> Open -> copy key -> paste -> Save and test.

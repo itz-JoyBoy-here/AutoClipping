@@ -1,5 +1,5 @@
 name: Problem / समस्या
-description: Something did not work. Easiest: use "Report a problem" inside the app, it fills this in for you. / कुछ नहीं चला। ऐप के अंदर "Report a problem" दबाएँ, यह अपने आप भर जाएगा।
+description: "Something did not work. Easiest: use \"Report a problem\" inside the app, it fills this in for you. / कुछ नहीं चला। ऐप के अंदर \"Report a problem\" दबाएँ, यह अपने आप भर जाएगा।"
 title: "Problem: "
 labels: ["bug"]
 body:

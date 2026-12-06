@@ -257,8 +257,8 @@ async function openSavedClip(file){
  style=s.caption_style||'gta';document.querySelectorAll('[data-style]').forEach(b=>b.classList.toggle('active',b.dataset.style===style));
  $('language').value=s.language||'';$('captions').checked=s.captions!==false;$('caption-y').value=s.caption_y||1450;
  $('hook').value=s.hook||'';$('clip-title').value=s.title||'';$('post-caption').value=s.post_caption||'';
- words=s.words||[];wordRange=signature();renderWords();editingClip=file;$('saved-edit').hidden=false;const n=Number(saved.video_clips)||1;$('apply-video').textContent=n>1?'Apply to all '+n+' clips of this video':'Apply to this clip';$('apply-one').hidden=n<=1;
- status(n>1?'Saved clip loaded. Your change will apply to all '+n+' clips of this video (each keeps its own words and title).':'Saved clip loaded. Change framing or captions; saved source and words are reused.');
+ words=s.words||[];wordRange=signature();renderWords();editingClip=file;$('saved-edit').hidden=false;const n=Number(saved.video_clips)||1;editingCount=n;$('apply-video').textContent=n>1?'Apply to all '+n+' clips of this video':'Apply to this clip';$('apply-one').hidden=n<=1;
+ status(n>1?'Saved clip loaded. Choose "Only this clip" or "Apply to all '+n+' clips of this video" (each clip keeps its own words and title).':'Saved clip loaded. Change framing or captions; saved source and words are reused.');
 }
 function swapEditedCards(edited){
  for(const e of edited||[]){const olds=[e.previous,...(e.was||[])];const card=[...document.querySelectorAll('.mk')].find(x=>olds.includes(x.dataset.file));if(!card)continue;
@@ -266,6 +266,7 @@ function swapEditedCards(edited){
   const dl=card.querySelector('a[download]');if(dl){dl.href='/media/'+e.file;dl.download='neonclipping-'+e.file+'.mp4';}
   const t=card.querySelector('b');if(t&&e.title&&!t.parentElement.classList.contains('viral'))t.textContent=e.title;}
 }
+let editingCount=1;
 async function applySavedEdit(scope){
  if(!editingClip)throw Error('Open Edit clip from My clips first.');
  const settings=exportSettings(id,Number($('start').value),Number($('end').value));
@@ -273,9 +274,9 @@ async function applySavedEdit(scope){
  const body={file:editingClip,scope,changes};const edited=collectWords();if(edited!==null)body.words=edited;
  const tStart=Number($('start').value),tEnd=Number($('end').value);
  if(savedRange&&(Math.abs(tStart-savedRange.start)>.01||Math.abs(tEnd-savedRange.end)>.01)){
-  if(scope!=='one')throw Error('Trimming works on one clip at a time. Press "Only this clip".');
+  if(scope!=='one'&&!(Number(editingCount)<=1))throw Error('Trimming works on one clip at a time. Press "Only this clip".');
   if(!(tEnd-tStart>=3))throw Error('A clip must be at least 3 seconds long.');
-  body.trim={start:tStart,end:tEnd};}
+  body.trim={start:tStart,end:tEnd};if(scope!=='one')body.scope='one';}
  $('apply-one').disabled=true;$('apply-video').disabled=true;
  try{const {job,clips}=await request('/clips/reedit',body);status('Updating '+clips+' saved clip(s) — no download, AI picking or transcription.');
  for(;;){const result=await request('/status/'+job);status(result.stage||result.status);if(result.status==='error')throw Error(result.error);if(result.status==='done'){swapEditedCards(result.clips);if(result.clips?.length){const changed=result.clips.find(c=>c.previous===editingClip)||result.clips[0];editingClip=changed.file;savedRange={start:Number($('start').value),end:Number($('end').value)};showDownload({file:changed.file,srt:changed.srt});}await refreshLibrary();status(clips+' clip(s) updated in '+result.elapsed_seconds+'s. Source, moments and subtitles reused.');break;}await sleep(500);}}

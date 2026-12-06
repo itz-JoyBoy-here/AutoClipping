@@ -98,7 +98,7 @@ pages.append(f'''<section class="page"><h2><span class="n">05</span>Settings in 
 {row("Facecam position", "Top-left, top-right, bottom-left, bottom-right, bottom-centre, none. Or draw your own boxes.", "Top-left, top-right, bottom-left, bottom-right, bottom-centre, none। या बॉक्स खुद बनाओ।")}
 {row("Caption style", "GTA Neon, Hormozi, MrBeast, Impact, Clean.", "GTA Neon, Hormozi, MrBeast, Impact, Clean।")}
 {row("Caption language", "Auto (Hindi → Hinglish), Hinglish, हिंदी, English.", "Auto (हिंदी → Hinglish), Hinglish, हिंदी, English।")}
-{row("Caption accuracy", "Accurate (default) · Fast · Best Hindi (most correct Hindi, slow).", "Accurate (डिफ़ॉल्ट) · Fast · Best Hindi (सबसे सही हिंदी, धीमा)।")}
+{row("Caption accuracy", "YouTube captions (default) · Best Hindi: large-v3 (most correct Hindi, slow).", "YouTube captions (डिफ़ॉल्ट) · Best Hindi: large-v3 (सबसे सही हिंदी, धीमा)।")}
 </table>
 <div class="note"><b>Draw your own boxes:</b> in step 03 press Facecam area and drag around the webcam, then Gameplay area and drag over the game. Make clips uses exactly your boxes. <span class="hi">स्टेप 03 में Facecam area दबाकर वेबकैम पर ड्रैग करो, फिर Gameplay area दबाकर गेम पर। Make clips ठीक आपके बॉक्स इस्तेमाल करता है।</span></div>
 {foot("5")}</section>''')

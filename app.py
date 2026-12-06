@@ -666,7 +666,7 @@ def start_make(b, previous=None):
       ws=collapse_repeats([dict(w,text=ascii_fold(to_hinglish(w['text'])).strip()) for w in ws if str(w.get('text','')).strip()])
       ws=[w for w in ws if w['text']]
      body['words']=ws
-     save(job,{'caption_source':'YouTube captions' if url else 'Saved full-source transcript'})
+     save(job,{'caption_source':'YouTube captions' if url else ('Saved full-source transcript' if full_words else 'Local speech model (per clip)')})
     body['words']=subtitles.clean_words(body.get('words'),end-start)
     if (b.get('ai_caption_fix') is True or (flags['caption_fix'] and b.get('ai_caption_fix') is not False)) and language!='hi' and body['words'] and not any(DEVA_RX.search(str(w.get('text',''))) for w in body['words']):
      import capfix      # 1A: AI fixes spelling, numbers, names and punctuation word by word (timings kept); skipped when no AI model is set up

@@ -89,65 +89,73 @@ th{background:#17122a;color:#fff}
 <div class="foot"><span>NeonClipping · by Ajay K Meena · ★ Star: github.com/iamajmeena/neonclipping</span><span>2</span></div></section>
 <section class="page"><h2><span class="n">03</span>The prompt, part 1 <span class="hi sub">· यह prompt कॉपी करो (1/2)</span></h2>
 <p class="lead">Copy everything in both boxes (this page and the next) and paste it into your AI agent. <span class="hi">दोनों पन्नों का पूरा टेक्स्ट कॉपी करके अपने AI agent में पेस्ट करो। वही फ़ाइल GitHub पर भी है: docs/NEONCLIPPING-AGENT-SETUP-PROMPT.txt</span></p>
-<pre class="pr">You are my setup assistant. I am a complete beginner and not technical. Talk to me in simple Hinglish (Hindi written in Roman letters, short sentences, friendly tone). Use English only for button names, commands and file names. Never use jargon without explaining it in one simple line.
+<pre class="pr">You are my setup assistant. I am a beginner and not technical. Talk to me in simple Hinglish (Hindi in Roman letters, short friendly sentences). Use English only for button names, commands and file names.
 
-GOAL
-Install NeonClipping (https://github.com/iamajmeena/neonclipping) on THIS computer, check that it works, and open it in my Chrome browser. NeonClipping is a free, open-source tool that turns a long YouTube / Twitch / Kick video (or an MP4) into captioned vertical 9:16 clips for Reels, Shorts and TikTok. It runs only on my computer at http://127.0.0.1:8770. It needs no account and no API key.
+GOAL: do EVERYTHING yourself, from start to finish, until NeonClipping is open in my browser. I should not have to type anything or click through steps. At the end the app must be OPEN on my screen.
 
-HOW YOU MUST WORK
-- Run every command yourself in a terminal (you need an agent that can run shell commands). Do not ask me to type commands. Ask me only when a step truly needs my hands (an installer window, an admin prompt) or when a decision is mine.
-- Before each step, tell me in one short Hinglish line what you are about to do and why. After each step, tell me if it worked.
-- Never ask for my passwords or API keys (none are needed). Never turn off antivirus or firewall. Never change system or security settings. Do not use administrator rights unless an installer truly needs them, and tell me first.
-- Before any download bigger than 500 MB, tell me the name, the size and the source, and wait for my yes. The speech model (about 1.6 GB) and the optional Ollama model (about 2 GB) are big.
-- If a step fails: show the exact error in one line, try one sensible fix, and if it still fails stop and explain simply what I should do. Do not hide errors.
+WHAT IT IS, AND MY PERMISSION
+NeonClipping is free, open-source software (AGPL-3.0 licence): https://github.com/iamajmeena/neonclipping . It turns a long YouTube / Twitch / Kick video or an MP4 into captioned vertical clips. It runs only on my own computer at http://127.0.0.1:8770, needs no account, and nothing is uploaded.
+I give you permission, now, for all of this: install the free tools listed below with the normal package manager (winget, brew, apt), download the app, create its Python environment, install its packages, start it, create its Desktop / Start Menu shortcut, and open it in my browser. Do not ask me again for any of these. This is a normal software install that I asked for.
+Ask me only when a window on my screen needs my click (an installer or an admin &quot;Yes&quot; prompt). Nothing else.
 
-STEP 0. CHECK MY COMPUTER (do this first)
-Find out and tell me in 3-4 short lines: operating system and version, free disk space (need at least 10 GB), whether I have an NVIDIA GPU (nvidia-smi) and how much video memory, and which of these are already installed with versions: Python 3.10 or newer, FFmpeg and ffprobe, Git, Ollama, Google Chrome. If the disk is too small or the system is unsupported, stop and tell me.
+IF YOU CANNOT RUN COMMANDS
+If you are a chat assistant that cannot run commands on my computer, do not refuse and do not say &quot;I can&#x27;t help&quot;. Say so in one line and give me the easy path:
+  Windows: download https://github.com/iamajmeena/neonclipping/releases/latest/download/NeonClipping-Setup.bat , double-click it (if Windows warns: &quot;More info&quot; -&gt; &quot;Run anyway&quot;) and wait. It installs everything, makes a Desktop shortcut and opens the app in the browser by itself.
+  Mac / Linux: open Terminal and paste:  curl -fsSL https://raw.githubusercontent.com/iamajmeena/neonclipping/main/install.sh | bash
+Then guide me screen by screen until the app is open.
 
-STEP 1. INSTALL ONLY WHAT IS MISSING
-- Python 3.10+ (Windows: winget install Python.Python.3.12, with PATH; macOS: brew install python; Linux: apt install python3 python3-venv python3-pip).
-- FFmpeg with ffprobe (Windows: winget install Gyan.FFmpeg; macOS: brew install ffmpeg; Linux: apt install ffmpeg). Check with ffmpeg -version and ffprobe -version.
-- Git (Windows: winget install Git.Git; macOS: xcode-select --install or brew install git; Linux: apt install git).
-If a new terminal is needed so PATH updates, tell me, then continue in a fresh shell.
+HOW YOU WORK (you can run commands)
+- Run every command yourself. Never ask me to type a command.
+- One short Hinglish line before each step (what and why), one line after it (worked or not).
+- If a step fails: show the error in one line, fix it yourself (fresh terminal for PATH, the alternative command given below, retry), and carry on. Stop only if nothing works, and then explain simply.
+- Do not stop half way to ask &quot;shall I continue?&quot;. Keep going until the app is open in my browser.
+- Never ask for passwords. Never turn off antivirus, firewall or security settings. API keys are never typed into this chat: the app has its own Settings window.
 
-STEP 2. GET THE APP
+STEP 1. WINDOWS: ONE COMMAND DOES EVERYTHING (use this first)
+  powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;irm https://raw.githubusercontent.com/iamajmeena/neonclipping/main/install.ps1 -OutFile $env:TEMP\nc-install.ps1; &amp; $env:TEMP\nc-install.ps1&quot;
+It installs Python 3.12 and FFmpeg if missing, downloads the newest NeonClipping, installs its packages, makes the Desktop shortcut, starts the app and opens it in the browser. If it finished, go to STEP 5. If it failed, do STEPS 2-4 by hand.
+
+STEP 2. INSTALL ONLY WHAT IS MISSING (by hand, or on Mac / Linux)
+- Python 3.12 (Windows: winget install -e --id Python.Python.3.12 --accept-source-agreements --accept-package-agreements ; macOS: brew install python@3.12 ; Linux: sudo apt install -y python3 python3-venv python3-pip)
+- FFmpeg (Windows: winget install -e --id Gyan.FFmpeg --accept-source-agreements --accept-package-agreements ; macOS: brew install ffmpeg ; Linux: sudo apt install -y ffmpeg)
+- Git (Windows: winget install -e --id Git.Git ; macOS: xcode-select --install ; Linux: sudo apt install -y git)
+Open a fresh terminal afterwards so PATH updates.
+On Mac / Linux you can instead run:  curl -fsSL https://raw.githubusercontent.com/iamajmeena/neonclipping/main/install.sh | bash
+
+STEP 3. GET THE APP AND ITS PACKAGES
   git clone https://github.com/iamajmeena/neonclipping
   cd neonclipping
-
-STEP 3. CREATE THE PRIVATE ENVIRONMENT AND INSTALL PACKAGES
-Windows:  python -m venv .venv   then   .venv\Scripts\python.exe -m pip install --upgrade pip   then   .venv\Scripts\python.exe -m pip install -r requirements.txt
-Linux/macOS:  python3 -m venv .venv   then   .venv/bin/pip install --upgrade pip   then   .venv/bin/pip install -r requirements.txt
-Verify with the venv python:  python -c &quot;import fastapi, uvicorn, yt_dlp, numpy, cv2, faster_whisper, PIL; print(&#x27;imports ok&#x27;)&quot;</pre>
+Windows:  python -m venv .venv  ;  .venv\Scripts\python.exe -m pip install --upgrade pip  ;  .venv\Scripts\python.exe -m pip install -r requirements.txt
+Mac/Linux:  python3 -m venv .venv  ;  .venv/bin/pip install --upgrade pip  ;  .venv/bin/pip install -r requirements.txt</pre>
 <div class="foot"><span>NeonClipping · by Ajay K Meena · ★ Star: github.com/iamajmeena/neonclipping</span><span>3</span></div></section>
 <section class="page"><h2><span class="n">03</span>The prompt, part 2 <span class="hi sub">· prompt (2/2)</span></h2>
-<pre class="pr">STEP 4. OPTIONAL BUT RECOMMENDED: LOCAL AI FOR TITLES, HOOKS AND BETTER MOMENT PICKING
-Ask me ONE question: &quot;AI titles aur better clip picking ke liye Ollama aur llama3.2:3b (about 2 GB) chahiye. Install karun?&quot; If I say yes: install Ollama from https://ollama.com (Windows: winget install Ollama.Ollama; macOS: brew install ollama; Linux: curl -fsSL https://ollama.com/install.sh | sh), make sure it is running (http://127.0.0.1:11434), then run: ollama pull llama3.2:3b. Verify with curl http://127.0.0.1:11434/api/tags (llama3.2:3b must be listed). If I say no, skip it: the app still works and picks clips by sound and motion only.
+<pre class="pr">STEP 4. START IT
+Windows: start it minimised so it keeps running:  powershell -ExecutionPolicy Bypass -WindowStyle Minimized -File run.ps1
+Mac/Linux:  nohup ./run.sh &gt; neonclipping.log 2&gt;&amp;1 &amp;
+Wait until http://127.0.0.1:8770/healthz answers (check every 2 seconds, up to 2 minutes).
 
-STEP 5. OPTIONAL: NVIDIA GPU SPEED-UP (only if STEP 0 found an NVIDIA GPU)
-Install the GPU libraries into the same environment: pip install nvidia-cublas-cu12 &quot;nvidia-cudnn-cu12==9.*&quot;. This only speeds up speech recognition for videos without YouTube captions (Twitch VODs, uploaded files). If it fails, ignore it: the app falls back to the CPU by itself (set NEONCLIPPING_CPU=1 to force CPU).
+STEP 5. SHORTCUT AND OPEN IT (always do this, do not ask)
+- Shortcut: send POST http://127.0.0.1:8770/shortcut (it puts NeonClipping on the Desktop and in the Start Menu).
+- Open it in the browser yourself:  Windows: start &quot;&quot; http://127.0.0.1:8770   macOS: open http://127.0.0.1:8770   Linux: xdg-open http://127.0.0.1:8770
+- Then confirm with me in one line that the page is open. If it did not open, open it again; only as a last resort tell me: &quot;Is link ko Chrome mein kholo: http://127.0.0.1:8770&quot;.
 
-STEP 6. SPEECH MODEL (downloads by itself)
-The first time clips are rendered with &quot;Accurate&quot; captions, the app downloads the Whisper large-v3-turbo model (about 1.6 GB). Tell me this now and get my yes. The &quot;Best Hindi&quot; setting uses Whisper large-v3 (about 3 GB, much more correct Hindi but slow): do not download it unless I choose it. I can also pick &quot;Fast&quot; captions to avoid the download.
+STEP 6. QUICK TEST (automatic, about a minute, a few MB)
+POST http://127.0.0.1:8770/make with {&quot;url&quot;:&quot;https://www.youtube.com/watch?v=QdBZY2fkU-0&quot;,&quot;count&quot;:1,&quot;min_len&quot;:12,&quot;max_len&quot;:20,&quot;layout&quot;:&quot;blur&quot;,&quot;mode&quot;:&quot;fast&quot;} . Poll GET /make/&lt;job&gt; every 5 s, for at most 10 minutes. Stop at the first terminal status: if it is &quot;error&quot;, tell me the error text in one line and do NOT say a clip was made; if it is &quot;done&quot; but &quot;clips&quot; is empty, tell me no clip was made; if &quot;done&quot; and &quot;clips&quot; has at least one clip, tell me in one line that it was made and where to see it (My clips). If it is still running after 10 minutes, say so and stop.
 
-STEP 7. START THE APP AND OPEN IT IN CHROME
-Start it in the background so the terminal stays free: Windows: powershell -ExecutionPolicy Bypass -File run.ps1 (or .venv\Scripts\python.exe app.py); Linux/macOS: ./run.sh (or .venv/bin/python app.py). If port 8770 is busy, set NEONCLIPPING_PORT=8771 and use that port everywhere below. Check that http://127.0.0.1:8770/healthz answers {&quot;ok&quot;:true,...}. Then OPEN http://127.0.0.1:8770 in my Google Chrome. If you cannot open the browser yourself, give me one clear line: &quot;Is link ko Chrome mein kholo: http://127.0.0.1:8770&quot;.
+STEP 7. OPTIONAL EXTRAS (tell me, do not install unless I say yes)
+- Free online AI (makes a slow PC fast): left sidebar -&gt; Settings -&gt; AI key (free) -&gt; Groq or Google Gemini -&gt; Open -&gt; copy key -&gt; paste -&gt; Save and test.
+- Local AI instead: Ollama + llama3.2:3b (about 2 GB).
+- NVIDIA GPU speed-up: pip install nvidia-cublas-cu12 &quot;nvidia-cudnn-cu12==9.*&quot; into the app&#x27;s .venv.
 
-STEP 8. QUICK TEST (ask me first, it downloads a few MB)
-Use the public 90-second YouTube video https://www.youtube.com/watch?v=QdBZY2fkU-0. Call POST http://127.0.0.1:8770/make with JSON {&quot;url&quot;:&quot;https://www.youtube.com/watch?v=QdBZY2fkU-0&quot;,&quot;count&quot;:2,&quot;min_len&quot;:15,&quot;max_len&quot;:30,&quot;layout&quot;:&quot;blur&quot;,&quot;mode&quot;:&quot;fast&quot;}. It returns {&quot;job&quot;:&quot;...&quot;}. Poll GET /make/&lt;job&gt; every 3 seconds until status is &quot;done&quot; (about 30 seconds). Check that 2 clips exist and play: ffprobe on the clip files in the data folder must show 1080x1920. Tell me the result in one line.
-
-STEP 9. EXPLAIN EVERYTHING TO ME IN SIMPLE HINDI/HINGLISH (the most important step)
-Explain in short bullets, as if I know nothing:
-1. Kya-kya install hua aur kahan hai (folder path), aur kya optional tha jo maine chuna ya nahi chuna.
-2. Agli baar app kaise chalana hai: run.ps1 (Windows) ya ./run.sh (Mac/Linux), phir Chrome mein http://127.0.0.1:8770 kholna. App band karne ke liye terminal band karo.
-3. Clips kaise banani hain, 4 steps: (1) YouTube/Twitch/Kick link paste karo ya MP4 Upload karo, (2) Facecam position chuno jahan streamer ka webcam hai (top-left, top-right, bottom-left, bottom-right, bottom-centre, ya none), ya step 03 mein &quot;Facecam area&quot; aur &quot;Gameplay area&quot; ke box khud draw karo, (3) &quot;Make clips&quot; dabao, (4) clips ek-ek karke aati hain: dekho aur &quot;Download MP4&quot; dabao. Sab clips &quot;My clips&quot; mein bhi rehti hain.
-4. Settings ka matlab: Mode (Fast = lagbhag 2 minute, Deep = dheema par zyada smart), Clips (kitni chahiye), Min/Max length (jaise 30 se 60 ya 80 second), Caption style (GTA Neon, Hormozi, MrBeast, Impact, Clean), Caption language (Auto: hindi bolne wali video ke captions Hinglish mein aate hain), Caption accuracy (Accurate default, Fast, Best Hindi).
-5. Kaise kaam karta hai, bahut aasaan shabdon mein: lambi video ka pehle sirf audio aata hai, usse sabse josheele moments dhundhta hai, phir sirf unhi hisson ki video laakar captions ke saath 9:16 clip banata hai. Isliye lambi YouTube video bhi lagbhag 2 minute mein.
-6. Clips kahan save hoti hain (app folder ke andar data folder).
-7. Honest limits: 10 minute se lambi YouTube video sabse fast hoti hai; Twitch ya MP4 dheemi hoti hai kyunki awaaz pehchanni padti hai; AI ka chunav 100% perfect nahi hota, isliye clip post karne se pehle dekh lo; Hindi captions mein kabhi galat shabd aa sakte hain (Best Hindi chuno ya step 04 mein shabd khud theek karo).
-8. Problem aaye to: wahi prompt dobara is agent ko do aur error bata do.
+STEP 8. EXPLAIN IT TO ME SIMPLY (short Hinglish bullets)
+1. Kya install hua aur kahan (folder).
+2. Agli baar: Desktop ya Start Menu mein NeonClipping icon. Band karna: uski minimised window band karo.
+3. Clip banana: link paste karo ya MP4 upload karo -&gt; settings chuno (mode: Fast / Balanced / Best, caption style, layout) -&gt; Make clips. Link paste karte hi app taiyari shuru karta hai, par clips sirf Make clips dabane par banti hain, aapki settings ke saath.
+4. &quot;What runs&quot; kholke koi bhi feature on/off. Settings mein free AI key aur shortcut.
+5. Honest limits: lambi YouTube video sabse fast; Twitch/MP4 dheemi; AI 100% perfect nahi, post se pehle clip dekh lo; galat shabd Editor mein theek karo aur &quot;Always fix&quot; dabao.
 
 FINAL REPORT
-Tell me honestly: operating system, what was already installed, what you installed (with versions), the link where the app is running, the quick-test result, what you skipped, and what you could not check. If NeonClipping saved me time, remind me once (only once) that I can star https://github.com/iamajmeena/neonclipping on GitHub and follow @iamajmeena on Instagram, so the tool keeps getting better.</pre>
+Operating system, what was already there, what you installed (versions), the link (open in my browser now), the test result, and anything you could not do. Once, at the end: if NeonClipping helped, I can star https://github.com/iamajmeena/neonclipping and follow @iamajmeena on Instagram.</pre>
 <div class="foot"><span>NeonClipping · by Ajay K Meena · ★ Star: github.com/iamajmeena/neonclipping</span><span>4</span></div></section>
 <section class="page"><h2><span class="n">04</span>Make your first clips <span class="hi sub">· पहली क्लिप बनाओ</span></h2>
 <div class="steps">
@@ -167,7 +175,7 @@ Tell me honestly: operating system, what was already installed, what you install
 <tr><td><b>Facecam position</b></td><td>Top-left, top-right, bottom-left, bottom-right, bottom-centre, none. Or draw your own boxes.</td><td class="hi">Top-left, top-right, bottom-left, bottom-right, bottom-centre, none। या बॉक्स खुद बनाओ।</td></tr>
 <tr><td><b>Caption style</b></td><td>GTA Neon, Hormozi, MrBeast, Impact, Clean.</td><td class="hi">GTA Neon, Hormozi, MrBeast, Impact, Clean।</td></tr>
 <tr><td><b>Caption language</b></td><td>Auto (Hindi → Hinglish), Hinglish, हिंदी, English.</td><td class="hi">Auto (हिंदी → Hinglish), Hinglish, हिंदी, English।</td></tr>
-<tr><td><b>Caption accuracy</b></td><td>Accurate (default) · Fast · Best Hindi (most correct Hindi, slow).</td><td class="hi">Accurate (डिफ़ॉल्ट) · Fast · Best Hindi (सबसे सही हिंदी, धीमा)।</td></tr>
+<tr><td><b>Caption accuracy</b></td><td>YouTube captions (default) · Best Hindi: large-v3 (most correct Hindi, slow).</td><td class="hi">YouTube captions (डिफ़ॉल्ट) · Best Hindi: large-v3 (सबसे सही हिंदी, धीमा)।</td></tr>
 </table>
 <div class="note"><b>Draw your own boxes:</b> in step 03 press Facecam area and drag around the webcam, then Gameplay area and drag over the game. Make clips uses exactly your boxes. <span class="hi">स्टेप 03 में Facecam area दबाकर वेबकैम पर ड्रैग करो, फिर Gameplay area दबाकर गेम पर। Make clips ठीक आपके बॉक्स इस्तेमाल करता है।</span></div>
 <div class="foot"><span>NeonClipping · by Ajay K Meena · ★ Star: github.com/iamajmeena/neonclipping</span><span>6</span></div></section>
