@@ -168,6 +168,15 @@ class TestLocalScoring(unittest.TestCase):
         self.assertEqual(moments.score_window_local(''), 0.0)
         self.assertEqual(moments.score_window_local('hi'), 0.0)
 
+    def test_audio_is_only_a_tiebreaker(self):
+        # Loudness must not decide a window: the same words score within
+        # 4 points whether the audio is silent or at full energy (±2),
+        # while the words themselves move the score far more than that.
+        quiet = moments.score_window_local(HOOKY, 0.0)
+        loud = moments.score_window_local(HOOKY, 1.0)
+        self.assertLessEqual(abs(loud - quiet), 4.0)
+        self.assertGreater(moments.score_window_local(HOOKY) - moments.score_window_local(FILLER), 10.0)
+
 
 class TestPlanCuts(unittest.TestCase):
     def _words(self):

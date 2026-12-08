@@ -74,6 +74,36 @@ class TestFindWindows(unittest.TestCase):
                     'fake.mp4', 120.0, 3, 30, lambda f, m: None, words=None)
         self.assertFalse(any(c.get('proposal_kind') == 'window' for c in clips))
 
+    def test_find_passes_the_cloud_model_to_window_selection(self):
+        # With Cloud AI on, find() must hand the model to select_moments so
+        # the windows are scored by the LLM's content judgment (and the
+        # cuts planned by it), not by the local heuristic. Without a model
+        # the local scorer is the fallback (covered by the test above).
+        import moments
+        words = self._words()
+        duration = words[-1]['end']
+        peaks = [{'start': 5.0 + 40.0 * i, 'end': 35.0 + 40.0 * i,
+                  'title': 'Loud peak %d' % i, 'score': 40,
+                  'reason': 'loud', 'status': 'done', 'features': {}}
+                 for i in range(3)]
+        seen = {}
+        real_select = moments.select_moments
+
+        def spy(words_, duration_, count_, model=None, audio=None):
+            seen['model'] = model
+            return real_select(words_, duration_, count_, model=model, audio=audio)
+
+        with mock.patch('smart.rank', return_value=list(peaks)):
+            with mock.patch('smart._model', return_value=None):
+                with mock.patch('smart.llm.model_name', return_value='cloud:test-model'):
+                    with mock.patch('moments.select_moments', side_effect=spy):
+                        clips, engine = smart.find(
+                            'fake.mp4', duration, 3, 30, lambda f, m: None,
+                            words=words)
+        self.assertEqual(seen.get('model'), 'cloud:test-model')
+        self.assertIn('LLM windows', engine)
+        self.assertTrue(any(c.get('proposal_kind') == 'window' for c in clips))
+
 
 if __name__ == '__main__':
     unittest.main()

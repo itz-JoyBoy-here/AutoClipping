@@ -423,7 +423,8 @@ def score_window_local(text, audio_energy=None):
     Hook markers (questions, contrasts, revelations, numbers, named
     things), speech density and a clear payoff count for a moment; filler
     and sponsor reads count against it. Audio energy, when given (0-1),
-    is one input among several — never the whole score.
+    is only a ±2 tie-breaker between windows with similar words — never
+    the score.
     """
     text = str(text or '')
     lower = text.casefold()
@@ -446,7 +447,7 @@ def score_window_local(text, audio_energy=None):
         score -= 25.0
     if audio_energy is not None:
         try:
-            score += 10.0 * (float(audio_energy) - 0.5)
+            score += 4.0 * (float(audio_energy) - 0.5)   # ±2 at most: loudness only breaks ties
         except (TypeError, ValueError):
             pass
     return round(max(0.0, min(100.0, score)), 1)

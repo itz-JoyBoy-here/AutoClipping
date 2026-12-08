@@ -240,15 +240,17 @@ def find(src,duration,count,length,report,language=None,data=None,min_len=None,m
     if words and profile!='action':
         dialogue=curation.transcript_candidates(words,duration,length,max(2,pool//2),brief)
         clips=clips[:max(count,pool-len(dialogue))]+dialogue
+    window_model=None
     if words:
         # Two-pass transcript moments (moments.py): score EVERY 90 s window of
         # the transcript and cut the global best, instead of only judging the
-        # loud peaks. The local scorer ranks the windows here (free, no extra
-        # model calls); the judge loop below still reads, titles and scores
-        # each one with the model when one is available.
+        # loud peaks. With a model the windows are scored by the LLM and the
+        # cuts are planned by it; without one the free local scorer ranks
+        # them. Loudness never ranks the windows — no audio is passed in.
         import moments
+        window_model = llm.model_name()
         try:
-            window_cuts=moments.select_moments(words,duration,count,model=None)
+            window_cuts=moments.select_moments(words,duration,count,model=window_model)
         except Exception:
             window_cuts=[]
         for cut in window_cuts:
@@ -322,6 +324,7 @@ def find(src,duration,count,length,report,language=None,data=None,min_len=None,m
         c['direction_boost']=intent.boost(c,direction)
         c['rank']=curation.focus_rank(learn.score(c['features'],weights),c.get('focus_match'))+c['direction_boost']
         c['score']=min(99,round(c['rank']*100))
+    if window_model:engine+=' + LLM windows'      # the windows were ranked by content, not loudness
     if model and rerank_on:      # 2D re-rank (one call); 4C reversed second reading in Best ('fair' tile)
         report(.96,'Comparing the best moments side by side')
         if rerank(clips,model,count,2 if (deep if fair is None else fair) else 1):engine+=' + head-to-head'

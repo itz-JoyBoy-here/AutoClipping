@@ -175,6 +175,37 @@ the clip, plus the `package` field on the clip record.
   `thumbnail_text`, plus `source`, `model`, `ai`, `checks` (what was
   validated or replaced), and a copy-paste `text` block in the JSON file.
 
+## Content-first ranking (fixed 2026-12-09)
+
+Clips were still coming out loud-led, not content-led, for two reasons.
+First, `smart.find` passed `model=None` into `moments.select_moments`,
+so the windows were ranked by the local heuristic only — the LLM window
+scoring that the two-pass design was built for never ran. Second, the
+final rank blended loudness in at nearly half the weight of a loud-peak
+candidate, so a loud but boring clip could tie or beat a quiet good one.
+Fixed:
+
+- `find` now hands the cloud model (`llm.model_name()`) to
+  `select_moments` whenever Cloud AI is on. The windows are then scored
+  by the LLM in batches of 8 and the detail cuts are planned by it; the
+  job's engine line says `+ LLM windows` when this ran. Without a model
+  the free local scorer is the fallback, unchanged.
+- `learn.DEFAULT` is rebalanced so content decides: `llm` .18→.28,
+  `window` .20→.30, `words` .20→.22; `loud` .17→.06, `shout` .13→.05,
+  `motion` .17→.08, `bang` .12→.05, `flash`/`strobe`/`cuts` halved.
+  Loudness is now only a tie-breaker between moments with similar
+  content — a loud moment still ranks well when its content is strong.
+- The local window scorer's audio term is ±2 instead of ±5.
+- If `data/weights.json` already exists from star ratings made before
+  this change, it still holds the old loud-heavy weights — delete that
+  file to reset to the new defaults (ratings after that re-learn from
+  the new prior).
+
+Cost, stated plainly: LLM window scoring is about one call per 8
+windows, so a 1-hour video costs roughly 8 extra calls plus the detail
+groups (10 windows per call) and the per-candidate judging that already
+ran. Watch the provider's free-tier daily limit on long videos.
+
 ## Tests
 
 ```powershell

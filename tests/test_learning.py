@@ -2,6 +2,18 @@ import json,tempfile,unittest
 from pathlib import Path
 import learn
 class PreferenceLearning(unittest.TestCase):
+    def test_content_beats_loudness(self):
+        # Clipping must not be decided by high audio pitch: a quiet moment
+        # with a strong transcript beats a loud one with weak content, and
+        # a loud moment only wins when its content is strong too.
+        import curation
+        w = curation.profile_weights(learn.DEFAULT, 'balanced')
+        loud_boring = {'loud': .95, 'shout': .9, 'words': .5, 'motion': .9, 'flash': .6, 'strobe': .4, 'cuts': .6, 'llm': .3, 'bang': .9}
+        quiet_great = {'words': .7, 'llm': .9, 'window': .85}
+        loud_great = {'loud': .95, 'shout': .9, 'words': .7, 'motion': .9, 'flash': .6, 'strobe': .4, 'cuts': .6, 'llm': .9, 'bang': .9}
+        self.assertGreater(learn.score(quiet_great, w), learn.score(loud_boring, w))
+        self.assertGreater(learn.score(loud_great, w), learn.score(loud_boring, w))
+
     def test_repeated_clicks_and_revisions_do_not_fake_training_examples(self):
         with tempfile.TemporaryDirectory() as tmp:
             data=Path(tmp);features={'words':.8,'motion':.2}

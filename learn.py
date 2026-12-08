@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 FEATURES = ['loud', 'shout', 'words', 'motion', 'flash', 'strobe', 'cuts', 'llm', 'chat', 'replay', 'bang', 'window']
-DEFAULT = {'loud': .17, 'shout': .13, 'words': .20, 'motion': .17, 'flash': .08, 'strobe': .04, 'cuts': .03, 'llm': .18, 'chat': .14, 'replay': .16, 'bang': .12, 'window': .20}   # replay: YouTube Most replayed (replay.py); window: moments.py two-pass transcript score
+DEFAULT = {'loud': .06, 'shout': .05, 'words': .22, 'motion': .08, 'flash': .03, 'strobe': .02, 'cuts': .02, 'llm': .28, 'chat': .14, 'replay': .16, 'bang': .05, 'window': .30}   # content decides (llm/window/words); loudness only breaks ties between similar moments. replay: YouTube Most replayed (replay.py); window: moments.py two-pass transcript score
 MIN_RATINGS = 8
 LOCK=threading.RLock()
 
