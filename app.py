@@ -978,7 +978,7 @@ def llm_forget_key():
 def llm_test():
  import llm
  r = llm.test()
- try: llm.note_test(bool(r.get('ok')), r.get('model'))
+ try: llm.record_live_test(bool(r.get('ok')), r.get('model'), r.get('ms'))
  except Exception: pass
  return r
 

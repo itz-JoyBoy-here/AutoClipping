@@ -143,7 +143,7 @@
       const order = ['muse', 'groq', 'gemini', 'nvidia', 'xai', 'openrouter', 'openai', 'lmstudio'], pr = s.presets || {};
       $('kd-grid').innerHTML = order.filter(k => pr[k]).map(k => '<button type="button" class="kd-p" data-prov="' + k + '"><b>' + esc(pr[k].label) + '</b><small>' + esc(pr[k].free || '') + '</small></button>').join('');
       d.dataset.presets = JSON.stringify(pr);
-      if (s.ready && s.tested) $('kd-grid').insertAdjacentHTML('beforebegin', '<p class="kd-ok">✓ Working now: ' + esc(s.tested_model || s.model) + ' (connection tested)</p>');
+      if (s.ready && s.tested) $('kd-grid').insertAdjacentHTML('beforebegin', '<p class="kd-ok">✓ Working now: ' + esc(s.tested_model || s.model) + ' (live test passed' + (s.tested_ms ? ', answered in ' + s.tested_ms + ' ms' : '') + ')</p>');
       else if (s.ready) $('kd-grid').insertAdjacentHTML('beforebegin', '<p class="muted">Key saved for ' + esc(s.model) + ' — press Save and test to verify the connection.</p>');
     }).catch(e => { $('kd-grid').textContent = e.message; });
   }

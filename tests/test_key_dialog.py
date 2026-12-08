@@ -59,12 +59,12 @@ class KeyDialog(unittest.TestCase):
         # modes.js/app.js without bumping the version keeps serving the old
         # file (the 2026-12-09 "no Muse card" report). Guard the bump.
         html = _read('index.html')
-        self.assertIn('/assets/modes.js?v=20261209-fix4', html)
-        self.assertIn('/assets/app.js?v=20261209-fix2', html)
+        self.assertIn('/assets/modes.js?v=20261209-fix5', html)
+        self.assertIn('/assets/app.js?v=20261209-fix3', html)
         self.assertNotIn('modes.js?v=20261124-r6', html)
-        self.assertNotIn('modes.js?v=20261209-fix3', html)
+        self.assertNotIn('modes.js?v=20261209-fix4', html)
         self.assertNotIn('app.js?v=20261124-fix2', html)
-        self.assertNotIn('app.js?v=20261209-fix1', html)
+        self.assertNotIn('app.js?v=20261209-fix2', html)
 
     def test_key_box_is_built_once_and_rebound(self):
         # Rebuilding the steps from an HTML string destroyed the key input
@@ -99,15 +99,15 @@ class KeyDialog(unittest.TestCase):
             'e.target === d',
             'Paste the key first — Find models needs a key',
             'Model set to ',
-            'connection tested',
+            'live test passed',
         ):
             self.assertIn(frag, js, f'direct wiring is missing: {frag!r}')
         self.assertIn('.kd-m.on', _read('modes.css'),
                       'chosen model has no highlight style')
         py = _read('llm.py')
-        for frag in ('def note_test', "'tested':", "'tested_model':"):
+        for frag in ('def record_live_test', "'tested':", "'tested_model':"):
             self.assertIn(frag, py, f'tested flag is missing from llm.py: {frag!r}')
-        self.assertIn('llm.note_test', _read('app.py'),
+        self.assertIn('llm.record_live_test', _read('app.py'),
                       '/llm/test does not record the verification')
 
     def test_dialog_state_never_poison_the_provider_branch(self):

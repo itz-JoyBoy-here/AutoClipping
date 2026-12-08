@@ -114,7 +114,7 @@ def public():
     cfg = _read()
     return {'enabled': bool(cfg.get('enabled')), 'base_url': str(cfg.get('base_url') or ''), 'model': _clean_model(cfg.get('model')),
             'has_key': bool(cfg.get('api_key')), 'ready': config() is not None,
-            'tested': bool(cfg.get('tested')), 'tested_model': str(cfg.get('tested_model') or ''), 'presets': PRESETS}
+            'tested': bool(cfg.get('tested')), 'tested_model': str(cfg.get('tested_model') or ''), 'tested_ms': int(cfg.get('tested_ms') or 0), 'presets': PRESETS}
 
 
 def save(enabled, base_url, model, api_key=None):
@@ -133,13 +133,18 @@ def save(enabled, base_url, model, api_key=None):
     if (cfg.get('base_url'), cfg.get('model'), cfg.get('api_key')) != old:
         cfg['tested'] = False              # a new key, model or address must be verified again
         cfg.pop('tested_model', None)
+        cfg.pop('tested_ms', None)
     _path().parent.mkdir(parents=True, exist_ok=True)
     _path().write_text(json.dumps(cfg), encoding='utf-8')
     return public()
 
 
-def note_test(ok, model=None):
-    """Record whether the key+model just passed a live test (UI state only; never touches the key)."""
+def record_live_test(ok, model=None, ms=None):
+    """Record the outcome of a REAL live test (a request the provider just
+    answered). This never runs a test itself and never claims a pass on its
+    own — it only writes down what llm.test() measured, including the
+    round-trip time, so the dialog can show proof instead of just a flag.
+    UI state only; never touches the key."""
     try:
         cfg = json.loads(_path().read_text(encoding='utf-8'))
     except (OSError, ValueError):
@@ -147,8 +152,11 @@ def note_test(ok, model=None):
     cfg['tested'] = bool(ok)
     if ok and model:
         cfg['tested_model'] = str(model)[:120]
+        if isinstance(ms, int):
+            cfg['tested_ms'] = ms
     else:
         cfg.pop('tested_model', None)
+        cfg.pop('tested_ms', None)
     _path().parent.mkdir(parents=True, exist_ok=True)
     _path().write_text(json.dumps(cfg), encoding='utf-8')
     return public()
@@ -162,6 +170,7 @@ def clear_key():
     cfg.pop('api_key', None)
     cfg.pop('tested', None)
     cfg.pop('tested_model', None)
+    cfg.pop('tested_ms', None)
     _path().write_text(json.dumps(cfg), encoding='utf-8')
 
 

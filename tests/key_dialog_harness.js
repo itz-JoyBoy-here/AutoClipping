@@ -30,17 +30,18 @@ window.navigator.clipboard = { readText: async () => 'sk-paste-button-key-999' }
 
 const calls = [];
 let testedState = false;
+let testedMs = 0;
 window.request = async (p, body) => {
   calls.push({ path: p, body });
   if (p === '/llm/settings' && body === undefined) {
-    return { enabled: true, base_url: 'https://api.meta.ai/v1', model: 'muse-spark-1.3', has_key: true, ready: true, tested: testedState, tested_model: testedState ? 'muse-spark-1.3' : '', presets: PRESETS };
+    return { enabled: true, base_url: 'https://api.meta.ai/v1', model: 'muse-spark-1.3', has_key: true, ready: true, tested: testedState, tested_model: testedState ? 'muse-spark-1.3' : '', tested_ms: testedMs, presets: PRESETS };
   }
   if (p === '/llm/settings') {
     testedState = false; // a save with a (possibly new) key resets verification, like the real llm.save
     return { enabled: true, base_url: body.base_url, model: body.model, has_key: true, ready: true, tested: false, presets: PRESETS };
   }
   if (p === '/llm/models') return { models: ['muse-spark-1.3', 'muse-spark-1.3-thinking'] };
-  if (p === '/llm/test') { testedState = true; return { ok: true, ms: 123, model: 'muse-spark-1.3' }; }
+  if (p === '/llm/test') { testedState = true; testedMs = 123; return { ok: true, ms: 123, model: 'muse-spark-1.3' }; }
   if (p === '/modes') return { modes: [] };
   throw new Error('unexpected request ' + p);
 };
@@ -133,7 +134,7 @@ function check(name, cond, extra = '') {
   check('Save posts the pasted key', !!saved && saved.body.api_key === 'sk-paste-button-key-999', JSON.stringify(saved && saved.body));
   check('Save runs the live test', calls.some(c => c.path === '/llm/test'));
   await tick(10);
-  check('success banner says connection tested', /Working now: muse-spark-1\.3 \(connection tested\)/.test(document.body.textContent), document.querySelector('.kd-ok') ? document.querySelector('.kd-ok').textContent : 'no banner');
+  check('success banner shows the live test proof (measured ms)', /Working now: muse-spark-1\.3 \(live test passed, answered in 123 ms\)/.test(document.body.textContent), document.querySelector('.kd-ok') ? document.querySelector('.kd-ok').textContent : 'no banner');
 
   // 8. X button closes the dialog
   document.querySelector('[data-kd="close"]').click();

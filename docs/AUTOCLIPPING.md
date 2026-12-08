@@ -131,10 +131,13 @@ the clip, plus the `package` field on the clip record.
   refuses without a key (it used to fail with a cryptic provider 401),
   picking a model highlights it and says "Model set to …". Save and
   test now verifies the live connection in stages and records it:
-  `llm.note_test` stores a `tested` flag (reset whenever the key, model
-  or address changes), so the dialog only claims "Working now" after a
-  real test passed — a merely saved key says "press Save and test to
-  verify the connection."
+  `llm.record_live_test` stores the outcome of the REAL live request
+  (a chat call the provider just answered, with the measured round-trip
+  time) — it never claims a pass on its own — so the dialog only says
+  "Working now" after a real test passed, and shows the proof: "live
+  test passed, answered in N ms". A merely saved key says "press Save
+  and test to verify the connection." The flag is reset whenever the
+  key, model or address changes.
 - **Gemini `models/` prefix (fixed 2026-12-09)**: Gemini's `/models`
   list returns ids like `models/gemini-2.5-flash-lite`, but its
   OpenAI-compatible chat endpoint wants the bare id — sending the
