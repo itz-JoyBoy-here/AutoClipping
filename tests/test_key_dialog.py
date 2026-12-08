@@ -54,6 +54,16 @@ class KeyDialog(unittest.TestCase):
         self.assertIn('Key saved, but the setup is not complete', js,
                       'Cloud AI panel still says "Not complete" even when the key is saved')
 
+    def test_edited_scripts_have_fresh_cache_busters(self):
+        # The browser caches by full URL including ?v=, so a fix that edits
+        # modes.js/app.js without bumping the version keeps serving the old
+        # file (the 2026-12-09 "no Muse card" report). Guard the bump.
+        html = _read('index.html')
+        self.assertIn('/assets/modes.js?v=20261209-fix1', html)
+        self.assertIn('/assets/app.js?v=20261209-fix1', html)
+        self.assertNotIn('modes.js?v=20261124-r6', html)
+        self.assertNotIn('app.js?v=20261124-fix2', html)
+
 
 if __name__ == '__main__':
     unittest.main()
