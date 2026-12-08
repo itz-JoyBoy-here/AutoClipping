@@ -977,7 +977,10 @@ def llm_forget_key():
 @app.post('/llm/test')
 def llm_test():
  import llm
- return llm.test()
+ r = llm.test()
+ try: llm.note_test(bool(r.get('ok')), r.get('model'))
+ except Exception: pass
+ return r
 
 @app.post('/llm/models')
 def llm_models(body:dict):
