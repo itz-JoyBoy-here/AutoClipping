@@ -135,7 +135,16 @@ the clip, plus the `package` field on the clip record.
   or address changes), so the dialog only claims "Working now" after a
   real test passed — a merely saved key says "press Save and test to
   verify the connection."
-- **ROOT CAUSE found by a real browser harness (fixed 2026-12-09)**:
+- **Gemini `models/` prefix (fixed 2026-12-09)**: Gemini's `/models`
+  list returns ids like `models/gemini-2.5-flash-lite`, but its
+  OpenAI-compatible chat endpoint wants the bare id — sending the
+  prefixed one gets HTTP 404 on Save and test, even though the key and
+  the model are both fine. `llm._clean_model` now strips a leading
+  `models/` everywhere it matters: the Find models list shows bare ids,
+  saving stores the bare id, and a model saved earlier with the prefix
+  is still sent bare. Other providers already return bare ids, so the
+  strip is a no-op for them. Backend-only fix (`llm.py`); the dialog,
+  the key box and the tested flag are untouched.
   `keySteps` stored the chosen provider as `d.dataset.prov`, which
   stamps `data-prov="muse"` onto the DIALOG element itself. The
   delegated click listener matches `closest('[data-prov]')`, so every

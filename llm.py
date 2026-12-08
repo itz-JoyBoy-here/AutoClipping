@@ -33,6 +33,16 @@ PRESETS = {
 }
 
 
+def _clean_model(model):
+    """Bare model id for the chat endpoint. Gemini's /models list returns ids
+    like 'models/gemini-2.5-flash-lite', but its OpenAI-compatible chat
+    endpoint wants the bare id ('gemini-2.5-flash-lite') — sending the
+    prefixed one gets HTTP 404. Other providers already return bare ids,
+    so stripping the prefix is a no-op for them."""
+    m = str(model or '').strip()
+    return m[len('models/'):] if m.startswith('models/') else m
+
+
 def list_models(base_url=None, api_key=None):
     """Model ids the provider offers (GET /models), for the 'Find models' button. Uses the saved key when none is given."""
     saved = _read()
@@ -47,7 +57,7 @@ def list_models(base_url=None, api_key=None):
     except urllib.error.HTTPError as e:
         raise RuntimeError(f'The provider answered HTTP {e.code}: check the key.') from None
     rows = data.get('data') if isinstance(data, dict) else data
-    ids = sorted({str(m.get('id')) for m in rows or [] if isinstance(m, dict) and m.get('id')})
+    ids = sorted({_clean_model(m.get('id')) for m in rows or [] if isinstance(m, dict) and m.get('id')})
     text = [i for i in ids if not re.search(r'embed|whisper|tts|image|vision-only|guard|rerank|audio|moderation|dall|sora', i, re.I)]
     return text[:300]
 
@@ -92,7 +102,7 @@ def config():
         base = valid_base_url(cfg.get('base_url'))
     except ValueError:
         return None
-    model = str(cfg.get('model') or '').strip()
+    model = _clean_model(cfg.get('model'))
     local = (urlparse(base).hostname or '').lower() in ('127.0.0.1', 'localhost', '::1')
     key = str(cfg.get('api_key') or '').strip()
     if not model or (not key and not local):
@@ -102,7 +112,7 @@ def config():
 
 def public():
     cfg = _read()
-    return {'enabled': bool(cfg.get('enabled')), 'base_url': str(cfg.get('base_url') or ''), 'model': str(cfg.get('model') or ''),
+    return {'enabled': bool(cfg.get('enabled')), 'base_url': str(cfg.get('base_url') or ''), 'model': _clean_model(cfg.get('model')),
             'has_key': bool(cfg.get('api_key')), 'ready': config() is not None,
             'tested': bool(cfg.get('tested')), 'tested_model': str(cfg.get('tested_model') or ''), 'presets': PRESETS}
 
@@ -117,7 +127,7 @@ def save(enabled, base_url, model, api_key=None):
     if base_url not in (None, ''):
         cfg['base_url'] = valid_base_url(base_url)
     if model is not None:
-        cfg['model'] = str(model).strip()[:120]
+        cfg['model'] = _clean_model(model)[:120]
     if api_key not in (None, ''):          # empty keeps the saved key; a new value replaces it
         cfg['api_key'] = str(api_key).strip()[:400]
     if (cfg.get('base_url'), cfg.get('model'), cfg.get('api_key')) != old:

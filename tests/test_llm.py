@@ -27,6 +27,21 @@ class Mock(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def do_GET(self):
+        # Gemini-style list: ids carry a 'models/' prefix, plus an embedding
+        # model the filter must drop.
+        if self.path.endswith('/models'):
+            data = json.dumps({'data': [{'id': 'models/gemini-2.5-flash-lite'}, {'id': 'models/gemini-3.8-flash'},
+                                        {'id': 'models/gemini-embedding-001'}]}).encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        else:
+            self.send_response(404)
+            self.end_headers()
+
 
 def answer(text):
     return (200, {'choices': [{'message': {'role': 'assistant', 'content': text}}]})
@@ -141,6 +156,22 @@ class LlmTests(unittest.TestCase):
         llm.note_test(True, 'test-model')
         llm.clear_key()
         self.assertFalse(llm.public()['tested'])
+
+    def test_gemini_models_prefix_is_stripped(self):
+        # Gemini's /models list returns 'models/gemini-...' ids, but its
+        # chat endpoint 404s on the prefixed id (reported 2026-12-09 with
+        # models/gemini-2.5-flash-lite). The prefix is stripped everywhere:
+        # the list shows bare ids, saving stores the bare id, and a model
+        # saved earlier with the prefix is still sent bare.
+        self.assertEqual(llm.list_models(), ['gemini-2.5-flash-lite', 'gemini-3.8-flash'])
+        llm.save(True, f'http://127.0.0.1:{self.port}/v1', 'models/gemini-2.5-flash-lite', 'sk-SECRET-123')
+        self.assertEqual(llm.public()['model'], 'gemini-2.5-flash-lite')
+        Path(self.tmp.name, 'llm.json').write_text(json.dumps(
+            {'enabled': True, 'base_url': f'http://127.0.0.1:{self.port}/v1',
+             'model': 'models/gemini-2.5-flash-lite', 'api_key': 'sk-SECRET-123'}), encoding='utf-8')
+        Mock.log.clear()
+        self.assertTrue(llm.test()['ok'])
+        self.assertEqual(Mock.log[-1]['body']['model'], 'gemini-2.5-flash-lite')
 
     def test_parse_json_variants(self):
         self.assertEqual(llm.parse_json('{"a": 1}'), {'a': 1})
