@@ -1,0 +1,59 @@
+"""Static checks for the Settings -> AI key dialog (modes.js) and the legacy
+Cloud AI panel (app.js): the Muse card must be listed, and no save path may
+fail silently — every outcome must say so in plain words.
+
+These are static because the dialog is browser JS; the backend half (save /
+test / presets) is covered by tests/test_package.py and tests/test_llm.py.
+"""
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import llm  # noqa: E402
+
+
+def _read(name):
+    return (ROOT / name).read_text(encoding='utf-8')
+
+
+class KeyDialog(unittest.TestCase):
+    def test_muse_card_is_listed(self):
+        js = _read('modes.js')
+        m = re.search(r"const order = \[([^\]]+)\]", js)
+        self.assertIsNotNone(m, 'provider order array not found in modes.js')
+        order = re.findall(r"'([a-z]+)'", m.group(1))
+        self.assertIn('muse', order, 'Muse card missing from Settings provider list')
+        self.assertEqual(order[0], 'muse', 'Muse should be the first provider card')
+        for key in order:
+            self.assertIn(key, llm.PRESETS, f'provider {key!r} listed in modes.js but missing from llm.PRESETS')
+        self.assertEqual(llm.PRESETS['muse']['model'], 'muse-spark-1.3')
+        self.assertEqual(llm.PRESETS['muse']['base_url'], 'https://api.meta.ai/v1')
+        self.assertEqual(llm.PRESETS['muse']['key_url'], 'https://dev.meta.ai')
+
+    def test_save_never_fails_silently(self):
+        js = _read('modes.js')
+        block = js[js.index("if (a === 'save')"):js.index("if (a === 'save')") + 1400]
+        for msg in (
+            'Paste the key first',
+            'Pick a model first',
+            'Key could not be saved',
+            'Key saved. Testing it',
+            'Key is saved, but the test failed',
+            'Key is saved, but the test could not run',
+        ):
+            self.assertIn(msg, block, f'save handler is missing the message: {msg!r}')
+        self.assertNotIn("note('Saving and testing…')", block,
+                         'old one-line save/test message is back (it hid which step failed)')
+
+    def test_legacy_panel_says_when_key_is_saved(self):
+        js = _read('app.js')
+        self.assertIn('Key saved, but the setup is not complete', js,
+                      'Cloud AI panel still says "Not complete" even when the key is saved')
+
+
+if __name__ == '__main__':
+    unittest.main()

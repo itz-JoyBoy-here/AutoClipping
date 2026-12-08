@@ -101,6 +101,17 @@ the clip, plus the `package` field on the clip record.
   `NEONCLIPPING_LLM_KEY=<key from dev.meta.ai>`.
   Any other Cloud AI provider works the same way; Ollama is the fallback
   when no cloud model is set.
+- **Adding a key (fixed 2026-12-09)**: the Settings → AI key dialog
+  builds its provider cards from a hardcoded list in `modes.js`, so the
+  Muse preset existed in `llm.py` but no Muse card ever appeared — fixed
+  by adding `'muse'` to that list. The same dialog's "Save and test"
+  also failed quietly: it cleared the key field and showed nothing when
+  the test failed, and the key field is always empty after a reload (the
+  key is never sent back to the page), which looked like the key had
+  vanished. Now the save reports each step in plain words — missing key
+  or model, "Key saved. Testing it…", "Key is saved, but the test
+  failed: <reason>", and a "✓ Working now: <model>" banner on success.
+  `tests/test_key_dialog.py` guards both fixes.
 - **Grounded, like the judge**: the hook must be supported by the
   transcript (`curation.hook_supported`) and any number in the title or
   hook must actually occur in the transcript. A check that fails is

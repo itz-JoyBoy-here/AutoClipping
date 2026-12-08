@@ -1,5 +1,5 @@
 // Speed modes as three big tiles (Fast / Balanced / Best), a "What runs" panel where every feature is a tile you can switch on or off,
-// and a "Put your API key" window with free providers (Groq, Google Gemini, NVIDIA, xAI Grok, OpenRouter).
+// and a "Put your API key" window with free providers (Muse, Groq, Google Gemini, NVIDIA, xAI Grok, OpenRouter).
 // Endpoints: GET /modes, GET/POST /llm/settings, POST /llm/models, POST /llm/test. Feature choices are kept in this browser.
 (function () {
   const $ = id => document.getElementById(id);
@@ -102,7 +102,7 @@
     $('st-body').innerHTML = '<p class="muted">A free key lets an online AI do the thinking (picking moments, hooks, titles, spelling) so a slow PC still feels fast. Only the <b>text</b> of a clip is sent; your video and audio stay on this PC. You can switch it off any time.</p>' +
       '<div class="kd-grid" id="kd-grid">Loading…</div><div class="kd-steps" id="kd-steps" hidden></div>';
     request('/llm/settings').then(s => {
-      const order = ['groq', 'gemini', 'nvidia', 'xai', 'openrouter', 'openai', 'lmstudio'], pr = s.presets || {};
+      const order = ['muse', 'groq', 'gemini', 'nvidia', 'xai', 'openrouter', 'openai', 'lmstudio'], pr = s.presets || {};
       $('kd-grid').innerHTML = order.filter(k => pr[k]).map(k => '<button type="button" class="kd-p" data-prov="' + k + '"><b>' + esc(pr[k].label) + '</b><small>' + esc(pr[k].free || '') + '</small></button>').join('');
       d.dataset.presets = JSON.stringify(pr);
       if (s.ready) $('kd-grid').insertAdjacentHTML('beforebegin', '<p class="kd-ok">✓ Working now: ' + esc(s.model) + '</p>');
@@ -127,13 +127,24 @@
       return;
     }
     if (a === 'save') {
-      note('Saving and testing…');
+      const key = $('kd-key').value.trim(), model = $('kd-model').value.trim();
+      if (!key) { note('✗ Paste the key first.'); return; }
+      if (!model) { note('✗ Pick a model first (press Find models) or type one.'); return; }
+      note('Saving the key…');
       try {
-        await request('/llm/settings', { enabled: true, base_url: p.base_url, model: $('kd-model').value.trim(), api_key: $('kd-key').value.trim() });
+        await request('/llm/settings', { enabled: true, base_url: p.base_url, model: model, api_key: key });
+      } catch (e) { note('✗ Key could not be saved: ' + e.message); return; }
+      note('✓ Key saved. Testing it…');
+      try {
         const r = await request('/llm/test', {});
-        note(r.ok ? '✓ Works (' + r.ms + ' ms). Clips will now use ' + r.model + '.' : '✗ ' + (r.error || 'Did not work. Check the key and the model.'));
-        if (r.ok) { $('kd-key').value = ''; const sum = $('mt-key'); if (sum) sum.classList.add('ok'); }
-      } catch (e) { note('✗ ' + e.message); }
+        if (r.ok) {
+          $('kd-key').value = '';
+          const sum = $('mt-key'); if (sum) sum.classList.add('ok');
+          keyDialog();
+        } else {
+          note('✗ Key is saved, but the test failed: ' + (r.error || 'Check the key and the model.') + ' The key is stored — fix the key or model and press Save and test again.');
+        }
+      } catch (e) { note('✗ Key is saved, but the test could not run: ' + e.message); }
     }
   }
 
