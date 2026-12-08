@@ -59,10 +59,10 @@ class KeyDialog(unittest.TestCase):
         # modes.js/app.js without bumping the version keeps serving the old
         # file (the 2026-12-09 "no Muse card" report). Guard the bump.
         html = _read('index.html')
-        self.assertIn('/assets/modes.js?v=20261209-fix3', html)
+        self.assertIn('/assets/modes.js?v=20261209-fix4', html)
         self.assertIn('/assets/app.js?v=20261209-fix2', html)
         self.assertNotIn('modes.js?v=20261124-r6', html)
-        self.assertNotIn('modes.js?v=20261209-fix2', html)
+        self.assertNotIn('modes.js?v=20261209-fix3', html)
         self.assertNotIn('app.js?v=20261124-fix2', html)
         self.assertNotIn('app.js?v=20261209-fix1', html)
 
@@ -109,6 +109,24 @@ class KeyDialog(unittest.TestCase):
             self.assertIn(frag, py, f'tested flag is missing from llm.py: {frag!r}')
         self.assertIn('llm.note_test', _read('app.py'),
                       '/llm/test does not record the verification')
+
+    def test_dialog_state_never_poison_the_provider_branch(self):
+        # ROOT CAUSE, 2026-12-09: keySteps stored the chosen provider as
+        # d.dataset.prov, which stamps data-prov="muse" onto the DIALOG
+        # element itself. The delegated click listener matches
+        # closest('[data-prov]'), so EVERY click inside the dialog (key
+        # box, Find models, Save, X) hit the provider branch, re-ran
+        # keySteps and returned before the real action — and Find models
+        # rendered its list into a detached node. The dialog must never
+        # carry data-prov, and the branch must only match real cards.
+        js = _read('modes.js')
+        # 'd.dataset.prov' as a whole name (not the 'provider' in
+        # 'd.dataset.provider', and not 'pv.dataset.prov' on the card).
+        self.assertIsNone(re.search(r"d\.dataset\.prov(?![a-z])", js),
+                          'dialog state uses d.dataset.prov again — it stamps data-prov onto the dialog')
+        self.assertIn('dataset.provider', js)
+        self.assertIn("closest('.kd-p[data-prov]')", js,
+                      'provider branch must match only real provider cards')
 
 
 if __name__ == '__main__':

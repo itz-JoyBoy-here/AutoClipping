@@ -25,6 +25,7 @@ __pycache__/
 
 !tests/
 !tests/*.py
+!tests/key_dialog_harness.js
 
 !docs/*.md
 !install.ps1

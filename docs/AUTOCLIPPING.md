@@ -112,7 +112,7 @@ the clip, plus the `package` field on the clip record.
   or model, "Key saved. Testing it…", "Key is saved, but the test
   failed: <reason>", and a "✓ Working now: <model>" banner on success.
   `tests/test_key_dialog.py` guards both fixes.
-- **Key box rebuilt (fixed 2026-12-09)**: the key/model boxes were built
+- **Key-box rebuild (fixed 2026-12-09)**: the key/model boxes were built
   from an HTML string every time the steps rendered, which destroyed the
   input while the user was typing or pasting into it — the key never
   landed in the box (reported twice). The boxes are now built once as
@@ -135,6 +135,21 @@ the clip, plus the `package` field on the clip record.
   or address changes), so the dialog only claims "Working now" after a
   real test passed — a merely saved key says "press Save and test to
   verify the connection."
+- **ROOT CAUSE found by a real browser harness (fixed 2026-12-09)**:
+  `keySteps` stored the chosen provider as `d.dataset.prov`, which
+  stamps `data-prov="muse"` onto the DIALOG element itself. The
+  delegated click listener matches `closest('[data-prov]')`, so every
+  click inside the dialog — key box, Find models, Save, ✕ — hit the
+  provider branch, re-ran `keySteps` and returned before the real
+  action; Find models rendered its list into a detached node. The fix
+  renames the dialog state to `dataset.provider` and tightens the
+  listener to only match real cards (`.kd-p[data-prov]`). Verified with
+  a jsdom harness (`tests/key_dialog_harness.js`, run `node
+  tests/key_dialog_harness.js` after `npm install jsdom`): 20 checks
+  pass — typing, paste, Paste button, Find models listing, model pick,
+  Save posting the key + live test, tested banner, ✕ and backdrop
+  close. Regression test guards the root cause in
+  `tests/test_key_dialog.py`.
 - **Grounded, like the judge**: the hook must be supported by the
   transcript (`curation.hook_supported`) and any number in the title or
   hook must actually occur in the transcript. A check that fails is

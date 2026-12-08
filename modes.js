@@ -149,7 +149,7 @@
   }
   function keySteps(k) {
     const d = $('key-dialog'), p = JSON.parse(d.dataset.presets || '{}')[k]; if (!p) return;
-    d.dataset.prov = k;
+    d.dataset.provider = k;
     if (kdModelProv !== k) { kdModel = p.model || ''; kdModelProv = k; }
     const st = $('kd-steps'); st.hidden = false;
     st.replaceChildren();
@@ -184,7 +184,7 @@
     kdKeyField().focus();
   }
   async function keyAction(a) {
-    const d = $('key-dialog'), p = JSON.parse(d.dataset.presets || '{}')[d.dataset.prov] || {}, note = t => { const n = $('kd-note'); if (n) n.textContent = t; };
+    const d = $('key-dialog'), p = JSON.parse(d.dataset.presets || '{}')[d.dataset.provider] || {}, note = t => { const n = $('kd-note'); if (n) n.textContent = t; };
     if (a === 'close') { d.close(); return; }
     if (a === 'paste') {
       try {
@@ -250,7 +250,7 @@
     if (e.target.closest('[data-sc]')) { shortcutAction(e.target.closest('[data-sc]').dataset.sc); return; }
     const f = e.target.closest('[data-feat]'); if (f && cat) { const feat = cat.features.find(x => x.key === f.dataset.feat); const def = feat.modes.includes(mode()); const next = !isOn(feat); if (next === def) delete own[feat.key]; else own[feat.key] = next; saveOwn(); draw(); return; }
     const stt = e.target.closest('[data-st]'); if (stt) { document.querySelectorAll('.st-tabs button').forEach(x => x.classList.toggle('on', x === stt)); if (stt.dataset.st === 'shortcut') shortcutPane(); else if (stt.dataset.st === 'auto') autoPane(); else keyDialog(); return; }
-    const pv = e.target.closest('[data-prov]'); if (pv) { document.querySelectorAll('.kd-p').forEach(x => x.classList.toggle('on', x === pv)); keySteps(pv.dataset.prov); return; }
+    const pv = e.target.closest('.kd-p[data-prov]'); if (pv) { document.querySelectorAll('.kd-p').forEach(x => x.classList.toggle('on', x === pv)); keySteps(pv.dataset.prov); return; }
     const mm = e.target.closest('[data-model]'); if (mm) { kdModel = mm.dataset.model; const f = $('kd-model'); if (f) f.value = kdModel; return; }
     const ka = e.target.closest('[data-kd]'); if (ka) keyAction(ka.dataset.kd);
   });
