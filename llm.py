@@ -103,7 +103,8 @@ def config():
 def public():
     cfg = _read()
     return {'enabled': bool(cfg.get('enabled')), 'base_url': str(cfg.get('base_url') or ''), 'model': str(cfg.get('model') or ''),
-            'has_key': bool(cfg.get('api_key')), 'ready': config() is not None, 'presets': PRESETS}
+            'has_key': bool(cfg.get('api_key')), 'ready': config() is not None,
+            'tested': bool(cfg.get('tested')), 'tested_model': str(cfg.get('tested_model') or ''), 'presets': PRESETS}
 
 
 def save(enabled, base_url, model, api_key=None):
@@ -111,6 +112,7 @@ def save(enabled, base_url, model, api_key=None):
         cfg = json.loads(_path().read_text(encoding='utf-8'))
     except (OSError, ValueError):
         cfg = {}
+    old = (cfg.get('base_url'), cfg.get('model'), cfg.get('api_key'))
     cfg['enabled'] = bool(enabled)
     if base_url not in (None, ''):
         cfg['base_url'] = valid_base_url(base_url)
@@ -118,6 +120,25 @@ def save(enabled, base_url, model, api_key=None):
         cfg['model'] = str(model).strip()[:120]
     if api_key not in (None, ''):          # empty keeps the saved key; a new value replaces it
         cfg['api_key'] = str(api_key).strip()[:400]
+    if (cfg.get('base_url'), cfg.get('model'), cfg.get('api_key')) != old:
+        cfg['tested'] = False              # a new key, model or address must be verified again
+        cfg.pop('tested_model', None)
+    _path().parent.mkdir(parents=True, exist_ok=True)
+    _path().write_text(json.dumps(cfg), encoding='utf-8')
+    return public()
+
+
+def note_test(ok, model=None):
+    """Record whether the key+model just passed a live test (UI state only; never touches the key)."""
+    try:
+        cfg = json.loads(_path().read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        cfg = {}
+    cfg['tested'] = bool(ok)
+    if ok and model:
+        cfg['tested_model'] = str(model)[:120]
+    else:
+        cfg.pop('tested_model', None)
     _path().parent.mkdir(parents=True, exist_ok=True)
     _path().write_text(json.dumps(cfg), encoding='utf-8')
     return public()
@@ -129,6 +150,8 @@ def clear_key():
     except (OSError, ValueError):
         return
     cfg.pop('api_key', None)
+    cfg.pop('tested', None)
+    cfg.pop('tested_model', None)
     _path().write_text(json.dumps(cfg), encoding='utf-8')
 
 

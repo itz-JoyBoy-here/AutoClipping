@@ -116,6 +116,32 @@ class LlmTests(unittest.TestCase):
         Mock.script = [(500, {'error': 'boom'})]
         self.assertFalse(llm.test()['ok'])
 
+    def test_tested_flag_tracks_live_verification(self):
+        self.assertFalse(llm.public()['tested'])
+        llm.note_test(True, 'test-model')
+        p = llm.public()
+        self.assertTrue(p['tested'])
+        self.assertEqual(p['tested_model'], 'test-model')
+        llm.note_test(False)
+        self.assertFalse(llm.public()['tested'])
+        self.assertEqual(llm.public()['tested_model'], '')
+
+    def test_save_with_new_key_or_model_resets_tested(self):
+        url = f'http://127.0.0.1:{self.port}/v1'
+        llm.note_test(True, 'test-model')
+        llm.save(True, url, 'test-model', 'sk-SECRET-123')   # same values: stays verified
+        self.assertTrue(llm.public()['tested'])
+        llm.save(True, url, 'test-model', 'sk-DIFFERENT')    # new key: verify again
+        self.assertFalse(llm.public()['tested'])
+        llm.note_test(True, 'test-model')
+        llm.save(True, url, 'other-model', None)             # new model: verify again
+        self.assertFalse(llm.public()['tested'])
+
+    def test_clear_key_clears_tested(self):
+        llm.note_test(True, 'test-model')
+        llm.clear_key()
+        self.assertFalse(llm.public()['tested'])
+
     def test_parse_json_variants(self):
         self.assertEqual(llm.parse_json('{"a": 1}'), {'a': 1})
         self.assertEqual(llm.parse_json('Sure! {"a": 1} Hope that helps'), {'a': 1})

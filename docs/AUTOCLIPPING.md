@@ -123,6 +123,18 @@ the clip, plus the `package` field on the clip record.
   path; and a "✓ Key entered (N characters)" line proves the paste
   landed. The `?v=` cache-buster on `modes.js` was bumped with the fix
   so browsers fetch the new file instead of the cached old one.
+- **Dialog buttons wired directly (fixed 2026-12-09)**: the ✕ close,
+  the model list and Save and test stopped responding through the
+  delegated document click listener while provider cards still worked,
+  so every one of them is now also wired straight onto its own button,
+  and clicking the dark backdrop closes the dialog too. Find models
+  refuses without a key (it used to fail with a cryptic provider 401),
+  picking a model highlights it and says "Model set to …". Save and
+  test now verifies the live connection in stages and records it:
+  `llm.note_test` stores a `tested` flag (reset whenever the key, model
+  or address changes), so the dialog only claims "Working now" after a
+  real test passed — a merely saved key says "press Save and test to
+  verify the connection."
 - **Grounded, like the judge**: the hook must be supported by the
   transcript (`curation.hook_supported`) and any number in the title or
   hook must actually occur in the transcript. A check that fails is

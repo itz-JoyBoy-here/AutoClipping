@@ -46,9 +46,13 @@
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
   function settingsDialog(tab) {
     let d = $('key-dialog');
-    if (!d) { d = document.createElement('dialog'); d.id = 'key-dialog'; d.className = 'key-dialog'; document.body.append(d); }
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'key-dialog'; d.className = 'key-dialog'; document.body.append(d);
+      d.addEventListener('click', e => { if (e.target === d) d.close(); });   // click the dark backdrop closes it
+    }
     d.innerHTML = '<div class="kd-head"><b>⚙ Settings</b><button type="button" class="mt-link" data-kd="close">✕</button></div>' +
       '<div class="st-tabs"><button type="button" data-st="key"' + (tab !== 'shortcut' ? ' class="on"' : '') + '>🔑 AI key (free)</button><button type="button" data-st="shortcut"' + (tab === 'shortcut' ? ' class="on"' : '') + '>📌 Shortcut</button><button type="button" data-st="auto"' + (tab === 'auto' ? ' class="on"' : '') + '>⚙ Automation</button></div><div id="st-body"></div>';
+    d.querySelector('[data-kd="close"]').onclick = () => d.close();   // wired straight onto the button, not only through the document listener
     if (!d.open) d.showModal();
     if (tab === 'shortcut') shortcutPane(); else if (tab === 'auto') autoPane(); else keyDialog();
   }
@@ -139,7 +143,8 @@
       const order = ['muse', 'groq', 'gemini', 'nvidia', 'xai', 'openrouter', 'openai', 'lmstudio'], pr = s.presets || {};
       $('kd-grid').innerHTML = order.filter(k => pr[k]).map(k => '<button type="button" class="kd-p" data-prov="' + k + '"><b>' + esc(pr[k].label) + '</b><small>' + esc(pr[k].free || '') + '</small></button>').join('');
       d.dataset.presets = JSON.stringify(pr);
-      if (s.ready) $('kd-grid').insertAdjacentHTML('beforebegin', '<p class="kd-ok">✓ Working now: ' + esc(s.model) + '</p>');
+      if (s.ready && s.tested) $('kd-grid').insertAdjacentHTML('beforebegin', '<p class="kd-ok">✓ Working now: ' + esc(s.tested_model || s.model) + ' (connection tested)</p>');
+      else if (s.ready) $('kd-grid').insertAdjacentHTML('beforebegin', '<p class="muted">Key saved for ' + esc(s.model) + ' — press Save and test to verify the connection.</p>');
     }).catch(e => { $('kd-grid').textContent = e.message; });
   }
   function keySteps(k) {
@@ -155,6 +160,7 @@
     const kf = kdKeyField(); kf.value = kdKey; box.append(kf);
     const prow = document.createElement('div'); prow.className = 'kd-row';
     const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'mt-link'; pb.setAttribute('data-kd', 'paste'); pb.textContent = '📋 Paste from clipboard';
+    pb.onclick = () => keyAction('paste');
     prow.append(pb);
     kdKeyState = document.createElement('span'); kdKeyState.className = 'muted'; kdKeyState.id = 'kd-key-state';
     prow.append(kdKeyState);
@@ -166,12 +172,15 @@
     const mrow = document.createElement('div'); mrow.className = 'kd-row';
     const mf = kdModelField(); mf.value = kdModel; mrow.append(mf);
     const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'mt-link'; fb.setAttribute('data-kd', 'models'); fb.textContent = 'Find models';
+    fb.onclick = () => keyAction('models');
     mrow.append(fb);
     mbox.append(mrow);
     const ml = document.createElement('div'); ml.className = 'kd-list'; ml.id = 'kd-list';
     mbox.append(ml);
     st.append(s3);
-    st.append(mk('<div class="kd-row"><button type="button" class="primary" data-kd="save">Save and test</button><span class="muted" id="kd-note"></span></div>'));
+    const srow = mk('<div class="kd-row"><button type="button" class="primary" data-kd="save">Save and test</button><span class="muted" id="kd-note"></span></div>');
+    srow.querySelector('[data-kd="save"]').onclick = () => keyAction('save');
+    st.append(srow);
     kdKeyField().focus();
   }
   async function keyAction(a) {
@@ -188,8 +197,24 @@
       return;
     }
     if (a === 'models') {
-      const l = $('kd-list'); l.textContent = 'Asking the provider…';
-      try { const r = await request('/llm/models', { base_url: p.base_url, api_key: kdKeyVal() }); l.innerHTML = (r.models || []).slice(0, 40).map(m => '<button type="button" class="kd-m" data-model="' + esc(m) + '">' + esc(m) + '</button>').join('') || 'No models listed.'; }
+      const l = $('kd-list');
+      if (!kdKeyVal()) { l.textContent = 'Paste the key first — Find models needs a key.'; note('Paste the key first, then press Find models.'); return; }
+      l.textContent = 'Asking the provider…';
+      try {
+        const r = await request('/llm/models', { base_url: p.base_url, api_key: kdKeyVal() });
+        const models = (r.models || []).slice(0, 40);
+        if (!models.length) { l.textContent = 'No models listed for this provider — type the model name in the box.'; return; }
+        l.replaceChildren();
+        models.forEach(m => {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'kd-m'; b.textContent = m; b.setAttribute('data-model', m);
+          b.onclick = () => {
+            kdModel = m; const f = $('kd-model'); if (f) f.value = m;
+            l.querySelectorAll('.kd-m').forEach(x => x.classList.toggle('on', x === b));
+            note('✓ Model set to ' + m + '.');
+          };
+          l.append(b);
+        });
+      }
       catch (e) { l.textContent = e.message; }
       return;
     }
@@ -201,7 +226,7 @@
       try {
         await request('/llm/settings', { enabled: true, base_url: p.base_url, model: model, api_key: key });
       } catch (e) { note('✗ Key could not be saved: ' + e.message); return; }
-      note('✓ Key saved. Testing it…');
+      note('✓ Key saved. Testing the live connection with this key…');
       try {
         const r = await request('/llm/test', {});
         if (r.ok) {

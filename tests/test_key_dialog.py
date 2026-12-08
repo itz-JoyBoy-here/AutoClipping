@@ -41,7 +41,7 @@ class KeyDialog(unittest.TestCase):
             'Paste the key first',
             'Pick a model first',
             'Key could not be saved',
-            'Key saved. Testing it',
+            'Testing the live connection with this key',
             'Key is saved, but the test failed',
             'Key is saved, but the test could not run',
         ):
@@ -59,11 +59,12 @@ class KeyDialog(unittest.TestCase):
         # modes.js/app.js without bumping the version keeps serving the old
         # file (the 2026-12-09 "no Muse card" report). Guard the bump.
         html = _read('index.html')
-        self.assertIn('/assets/modes.js?v=20261209-fix2', html)
-        self.assertIn('/assets/app.js?v=20261209-fix1', html)
+        self.assertIn('/assets/modes.js?v=20261209-fix3', html)
+        self.assertIn('/assets/app.js?v=20261209-fix2', html)
         self.assertNotIn('modes.js?v=20261124-r6', html)
-        self.assertNotIn('modes.js?v=20261209-fix1', html)
+        self.assertNotIn('modes.js?v=20261209-fix2', html)
         self.assertNotIn('app.js?v=20261124-fix2', html)
+        self.assertNotIn('app.js?v=20261209-fix1', html)
 
     def test_key_box_is_built_once_and_rebound(self):
         # Rebuilding the steps from an HTML string destroyed the key input
@@ -85,6 +86,29 @@ class KeyDialog(unittest.TestCase):
             self.assertIn(frag, js, f'key-box rebuild is missing: {frag!r}')
         self.assertIn("const key = kdKeyVal(), model = kdModelVal();", js,
                       'Save must read the stored key value, not only the field')
+
+    def test_close_model_and_test_are_wired_directly(self):
+        # 2026-12-09: the ✕ close, the model list and Save and test all
+        # stopped responding through the delegated document listener, while
+        # provider cards still worked. Every one of them is now wired
+        # straight onto its own button as well, and the connection state is
+        # an honest tested flag instead of "config complete".
+        js = _read('modes.js')
+        for frag in (
+            "querySelector('[data-kd=\"close\"]').onclick",
+            'e.target === d',
+            'Paste the key first — Find models needs a key',
+            'Model set to ',
+            'connection tested',
+        ):
+            self.assertIn(frag, js, f'direct wiring is missing: {frag!r}')
+        self.assertIn('.kd-m.on', _read('modes.css'),
+                      'chosen model has no highlight style')
+        py = _read('llm.py')
+        for frag in ('def note_test', "'tested':", "'tested_model':"):
+            self.assertIn(frag, py, f'tested flag is missing from llm.py: {frag!r}')
+        self.assertIn('llm.note_test', _read('app.py'),
+                      '/llm/test does not record the verification')
 
 
 if __name__ == '__main__':
