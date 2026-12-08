@@ -4,11 +4,12 @@ hook, tags and thumbnail text — everything needed to publish the clip.
 The title is decided from the WHOLE video, not the clip alone: one
 video_brief() call per job reads the full transcript (topic, arc,
 standout moments, people and numbers) and every clip's package is
-written against that brief, so the title knows what the video is really
-about and what makes THIS clip the standout. For each clip the model
-writes THREE title candidates and THREE hook candidates; a transparent
-CTR score picks the best of each and the alternates stay in the package
-(title_options / hook_options) so the user can pick another.
+written against that brief. But the brief is CONTEXT ONLY — it tells
+the model why this clip matters, so it picks the right angle among the
+clip's own lines. Every word of the title, hook and description must
+come from the clip's own transcript: the viewer watches THIS clip, so
+the title must be what THIS clip delivers. A title naming something
+from another part of the video is dropped, however high its CTR score.
 
 Backend order: (1) Muse cloud through llm.py when it is configured (Meta
 Model API, model muse-spark-1.3 — the 'muse' preset in llm.PRESETS); (2) a
@@ -35,6 +36,11 @@ PACKAGE_PROMPT = (
     'You write YouTube Shorts / Reels metadata for ONE clip from a longer '
     'video. The WHOLE VIDEO is: topic "{topic}"; arc: {arc}; its standout '
     'moments: {standout}; people and numbers that matter: {entities}. '
+    'Use that ONLY to understand what the video is about and why this clip '
+    'matters. Every word in the title, hook and description must come from '
+    'the clip transcript below — the viewer will watch THIS clip, so the '
+    'title must be what THIS clip delivers, never something from another '
+    'part of the video.\n'
     'THIS clip is {clip_role}: {t}\n'
     'Everything you write must be true to the clip transcript — never invent '
     'events, numbers, money, people or accusations. The title must make a '
@@ -42,10 +48,10 @@ PACKAGE_PROMPT = (
     'actually said, or a before/after contrast. Write THREE different '
     'titles, 5-12 words each, at most 100 characters, no clickbait the clip '
     'does not deliver, no ALL-CAPS shouting, no "watch this". The best one '
-    'names the specific thing that makes THIS clip the standout of the '
-    'whole video. The description is 2 sentences: what happens plus why it '
-    'matters in the video\'s arc, in the clip language, no links, no '
-    '@handles, no "subscribe". The hook is the on-screen opening line: '
+    'names the specific thing that happens IN THIS CLIP — its hook line or '
+    'its payoff. The description is 2 sentences: what happens in THIS clip '
+    'plus its payoff, both from the clip transcript, in the clip language, '
+    'no links, no @handles, no "subscribe". The hook is the on-screen opening line: '
     'write THREE, 5-9 words each, real lines from the clip. Tags are 6-8 '
     'search terms people would type. Hashtags are 5-8 without #. Thumbnail '
     'text is 2-5 punchy words from the hook.\n'
@@ -162,6 +168,34 @@ def ctr_score(title, transcript, allowed=None):
     return round(max(0.0, min(100.0, score)), 1)
 
 
+def _content_words(text):
+    """Content words of a line, stemmed the way curation.hook_supported does."""
+    words = set()
+    for token in re.findall(r'\w+', str(text or '').casefold()):
+        if token in _STOPWORDS:
+            continue
+        for ending in ('ing', 'ed', 'es', 's'):
+            if token.endswith(ending) and len(token) > len(ending) + 3:
+                token = token[:-len(ending)]
+                break
+        words.add(token)
+    return words
+
+
+def _title_supported(title, transcript, game=''):
+    """A title must be the clip's own words: at least half its content
+    words (and at least two) occur in the clip transcript or the game
+    name. A title naming something from another part of the video — a
+    person, a number, an event the clip never mentions — does not count,
+    however high its CTR score."""
+    proposed = _content_words(title)
+    if not proposed:
+        return False
+    allowed = _content_words(transcript) | _content_words(game)
+    shared = proposed & allowed
+    return len(shared) >= 2 and len(shared) / len(proposed) >= 0.5
+
+
 def video_brief(words, duration, model=None, coverage='full'):
     """One whole-video brief per job, for writing titles against.
 
@@ -254,7 +288,8 @@ def _draft(clip, transcript, brief=None):
     """Rule-based package from the transcript. Labelled draft, never AI."""
     hook = curation.extract_hook(transcript) if transcript else 'Clip'
     title = str(clip.get('title') or '').strip()
-    if not title or len(title.split()) < 3:
+    if (not title or len(title.split()) < 3 or
+            not _title_supported(title, transcript, clip.get('game') or '')):
         sentences = [s.strip() for s in re.split(r'[.!?।\n]+', transcript)
                      if len(s.split()) >= 4]
         title = ' '.join((sentences[0].split()[:9] if sentences else
@@ -312,11 +347,15 @@ def _validate(out, clip, transcript, checks, brief=None):
         if not _numbers(text).issubset(allowed):
             checks.append('dropped a title with a number the clip never says')
             continue
+        if not _title_supported(text, transcript, clip.get('game') or ''):
+            checks.append('dropped a title whose words are not in the clip')
+            continue
         titles.append({'title': text, 'ctr': ctr_score(text, transcript, allowed),
                        'why': str(row.get('why') or '')[:120] if isinstance(row, dict) else ''})
     if not titles and out.get('title'):      # a model returning one title still works
         text = _trim_title(out.get('title'))
-        if len(text) >= 5 and _numbers(text).issubset(allowed):
+        if (len(text) >= 5 and _numbers(text).issubset(allowed) and
+                _title_supported(text, transcript, clip.get('game') or '')):
             titles.append({'title': text, 'ctr': ctr_score(text, transcript, allowed), 'why': ''})
     hooks = []
     rows = out.get('hooks') if isinstance(out.get('hooks'), list) else []
@@ -342,6 +381,9 @@ def _validate(out, clip, transcript, checks, brief=None):
         checks.append('no hook survived grounding, used a real line')
     description = re.sub(r'\s{2,}', ' ', _LINKS.sub(
         '', re.sub(r'[\x00-\x1f\x7f]+', ' ', str(out.get('description') or '')))).strip()[:300]
+    if description and not _numbers(description).issubset(allowed):
+        checks.append('description had a number the clip never says, used the clip lines instead')
+        description = fallback['description']
     tags = []
     for raw in (out.get('tags') if isinstance(out.get('tags'), list) else [])[:10]:
         tag = _clean_tag(raw)

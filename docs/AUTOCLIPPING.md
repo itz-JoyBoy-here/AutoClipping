@@ -108,6 +108,15 @@ clip or the job.
   ALL-CAPS shouting −20) picks the best of each; the alternates stay in
   the package as `title_options` / `hook_options`. A number the clip
   never says scores 0 — except the game's own numbers (the 6 in GTA 6).
+- **The words are the clip's (fixed 2026-12-09)**: the brief is context
+  only — it tells the model why the clip matters. Every title must pass
+  `_title_supported`: at least half its content words (and at least two)
+  occur in the clip transcript or the game name. A title naming a person,
+  number or event from another part of the video is dropped, however
+  high its CTR score, and a description with a number the clip never
+  says falls back to the clip's own lines. The description is 2
+  sentences from the clip itself — what happens plus its payoff — not
+  the video's arc.
 - **Grounding**: every candidate is checked — numbers must occur in the
   transcript, a hook must be supported by it. A candidate that fails is
   dropped, never repaired into the winner; if none survives, a real line

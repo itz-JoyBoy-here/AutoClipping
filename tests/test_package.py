@@ -180,11 +180,39 @@ class TestLLM(unittest.TestCase):
         self.assertIn(pkg['hook'][:20].lower(), TRANSCRIPT.lower())
         self.assertTrue(any('hook' in c for c in pkg['checks']))
 
+    def test_title_words_must_come_from_the_clip(self):
+        # A title naming something from another part of the video is
+        # dropped, however clickable it sounds — the title must be what
+        # THIS clip delivers.
+        bad = dict(GOOD, titles=[{'title': 'Kai Loses The Million Dollar Race', 'why': 'drama'}] + GOOD['titles'])
+        with mock.patch('llm.complete', return_value=json.dumps(bad)):
+            pkg = package.build_package(clip(), model='fake-model')
+        self.assertNotIn('Kai Loses', ' | '.join(o['title'] for o in pkg['title_options']))
+        self.assertTrue(any('words are not in the clip' in c for c in pkg['checks']))
+        self.assertEqual(pkg['title'], 'Why Did The Keys End Up In His Pocket?!')
+
+    def test_title_supported(self):
+        self.assertTrue(package._title_supported(
+            'Speed Wins On Time In GTA 6', TRANSCRIPT, 'GTA 6'))
+        self.assertTrue(package._title_supported(
+            'Why Did The Keys End Up In His Pocket?!', TRANSCRIPT, 'GTA 6'))
+        self.assertFalse(package._title_supported(
+            'Kai Loses The Million Dollar Race', TRANSCRIPT, 'GTA 6'))
+
+    def test_description_number_must_come_from_the_clip(self):
+        bad = dict(GOOD, description='Kai lost $1,000,000 in the final race. Speed cried.')
+        with mock.patch('llm.complete', return_value=json.dumps(bad)):
+            pkg = package.build_package(clip(), model='fake-model')
+        self.assertNotIn('1,000,000', pkg['description'])
+        self.assertTrue(pkg['description'].startswith('Speed wins on time'))
+        self.assertTrue(any('description had a number' in c for c in pkg['checks']))
+
     def test_long_title_trimmed(self):
-        bad = dict(GOOD, titles=[{'title': 'A very long title ' * 10, 'why': ''}])
+        bad = dict(GOOD, titles=[{'title': 'Speed wins on time with 422 thousand in the bank ' * 3, 'why': ''}])
         with mock.patch('llm.complete', return_value=json.dumps(bad)):
             pkg = package.build_package(clip(), model='fake-model')
         self.assertLessEqual(len(pkg['title']), 100)
+        self.assertTrue(pkg['title'].startswith('Speed wins on time'))
 
     def test_thin_tags_topped_up(self):
         bad = dict(GOOD, tags=['gta'])
