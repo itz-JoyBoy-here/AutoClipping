@@ -112,6 +112,17 @@ the clip, plus the `package` field on the clip record.
   or model, "Key saved. Testing it…", "Key is saved, but the test
   failed: <reason>", and a "✓ Working now: <model>" banner on success.
   `tests/test_key_dialog.py` guards both fixes.
+- **Key box rebuilt (fixed 2026-12-09)**: the key/model boxes were built
+  from an HTML string every time the steps rendered, which destroyed the
+  input while the user was typing or pasting into it — the key never
+  landed in the box (reported twice). The boxes are now built once as
+  real DOM nodes and reused across re-renders; the typed value is also
+  kept in variables, so no re-render can lose it; the box auto-focuses
+  so Ctrl+V works at once; a paste handler captures the clipboard text
+  directly; a "📋 Paste from clipboard" button gives a second paste
+  path; and a "✓ Key entered (N characters)" line proves the paste
+  landed. The `?v=` cache-buster on `modes.js` was bumped with the fix
+  so browsers fetch the new file instead of the cached old one.
 - **Grounded, like the judge**: the hook must be supported by the
   transcript (`curation.hook_supported`) and any number in the title or
   hook must actually occur in the transcript. A check that fails is

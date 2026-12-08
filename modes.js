@@ -97,6 +97,40 @@
   }
 
   // ---------- API key pane
+  // The key/model boxes are built ONCE and reused, never rebuilt from an
+  // HTML string: rebuilding the steps destroyed the input while the user
+  // was typing or pasting into it, so the key never landed in the box
+  // (reported twice, 2026-12-09). The typed value is also kept in plain
+  // variables, so no re-render can ever lose it, and a "Paste from
+  // clipboard" button gives a second paste path that needs no focus.
+  let kdKey = '', kdModel = '', kdModelProv = '';
+  let kdKeyInput = null, kdModelInput = null, kdKeyState = null;
+  const kdKeyVal = () => (kdKey || (( $('kd-key') || {}).value) || '').trim();
+  const kdModelVal = () => (kdModel || (( $('kd-model') || {}).value) || '').trim();
+  function kdKeyStateSync() {
+    if (kdKeyState) kdKeyState.textContent = kdKey ? '✓ Key entered (' + kdKey.length + ' characters) — hidden.' : '';
+  }
+  function kdKeyField() {
+    if (kdKeyInput) return kdKeyInput;
+    const f = document.createElement('input');
+    f.id = 'kd-key'; f.type = 'password'; f.autocomplete = 'off'; f.placeholder = 'paste the key';
+    f.addEventListener('input', () => { kdKey = f.value; kdKeyStateSync(); });
+    f.addEventListener('paste', e => {
+      const cd = e.clipboardData || window.clipboardData;
+      const t = cd && cd.getData ? cd.getData('text') : '';
+      if (t) { e.preventDefault(); f.value = t.trim(); kdKey = f.value; kdKeyStateSync(); }
+    });
+    kdKeyInput = f;
+    return f;
+  }
+  function kdModelField() {
+    if (kdModelInput) return kdModelInput;
+    const f = document.createElement('input');
+    f.id = 'kd-model'; f.placeholder = 'press Find models';
+    f.addEventListener('input', () => { kdModel = f.value; });
+    kdModelInput = f;
+    return f;
+  }
   function keyDialog() {
     const d = $('key-dialog');
     $('st-body').innerHTML = '<p class="muted">A free key lets an online AI do the thinking (picking moments, hooks, titles, spelling) so a slow PC still feels fast. Only the <b>text</b> of a clip is sent; your video and audio stay on this PC. You can switch it off any time.</p>' +
@@ -111,23 +145,56 @@
   function keySteps(k) {
     const d = $('key-dialog'), p = JSON.parse(d.dataset.presets || '{}')[k]; if (!p) return;
     d.dataset.prov = k;
+    if (kdModelProv !== k) { kdModel = p.model || ''; kdModelProv = k; }
     const st = $('kd-steps'); st.hidden = false;
-    st.innerHTML = '<div class="kd-step"><span>1</span><div><b>Get a free key</b><a class="kd-go" href="' + esc(p.key_url) + '" target="_blank" rel="noopener">Open ' + esc(p.label) + ' ↗</a><small>Sign in, press "Create API key", copy it.</small></div></div>' +
-      '<div class="kd-step"><span>2</span><div><b>Paste it here</b><input id="kd-key" type="password" autocomplete="off" placeholder="paste the key"></div></div>' +
-      '<div class="kd-step"><span>3</span><div><b>Model</b><div class="kd-row"><input id="kd-model" value="' + esc(p.model) + '" placeholder="press Find models"><button type="button" class="mt-link" data-kd="models">Find models</button></div><div id="kd-list" class="kd-list"></div></div></div>' +
-      '<div class="kd-row"><button type="button" class="primary" data-kd="save">Save and test</button><span class="muted" id="kd-note"></span></div>';
+    st.replaceChildren();
+    const mk = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+    st.append(mk('<div class="kd-step"><span>1</span><div><b>Get a free key</b><a class="kd-go" href="' + esc(p.key_url) + '" target="_blank" rel="noopener">Open ' + esc(p.label) + ' ↗</a><small>Sign in, press "Create API key", copy it.</small></div></div>'));
+    const s2 = mk('<div class="kd-step"><span>2</span><div><b>Paste it here</b></div></div>');
+    const box = s2.querySelector('div');
+    const kf = kdKeyField(); kf.value = kdKey; box.append(kf);
+    const prow = document.createElement('div'); prow.className = 'kd-row';
+    const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'mt-link'; pb.setAttribute('data-kd', 'paste'); pb.textContent = '📋 Paste from clipboard';
+    prow.append(pb);
+    kdKeyState = document.createElement('span'); kdKeyState.className = 'muted'; kdKeyState.id = 'kd-key-state';
+    prow.append(kdKeyState);
+    box.append(prow);
+    st.append(s2);
+    kdKeyStateSync();
+    const s3 = mk('<div class="kd-step"><span>3</span><div><b>Model</b></div></div>');
+    const mbox = s3.querySelector('div');
+    const mrow = document.createElement('div'); mrow.className = 'kd-row';
+    const mf = kdModelField(); mf.value = kdModel; mrow.append(mf);
+    const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'mt-link'; fb.setAttribute('data-kd', 'models'); fb.textContent = 'Find models';
+    mrow.append(fb);
+    mbox.append(mrow);
+    const ml = document.createElement('div'); ml.className = 'kd-list'; ml.id = 'kd-list';
+    mbox.append(ml);
+    st.append(s3);
+    st.append(mk('<div class="kd-row"><button type="button" class="primary" data-kd="save">Save and test</button><span class="muted" id="kd-note"></span></div>'));
+    kdKeyField().focus();
   }
   async function keyAction(a) {
     const d = $('key-dialog'), p = JSON.parse(d.dataset.presets || '{}')[d.dataset.prov] || {}, note = t => { const n = $('kd-note'); if (n) n.textContent = t; };
     if (a === 'close') { d.close(); return; }
+    if (a === 'paste') {
+      try {
+        const t = await navigator.clipboard.readText();
+        if (!t || !t.trim()) { note('Clipboard is empty — copy the key first, then press Paste.'); return; }
+        kdKey = t.trim();
+        const f = kdKeyField(); f.value = kdKey; kdKeyStateSync(); f.focus();
+        note('✓ Key pasted from the clipboard.');
+      } catch (e) { note('✗ The browser blocked the clipboard read — click the box and press Ctrl+V instead.'); }
+      return;
+    }
     if (a === 'models') {
       const l = $('kd-list'); l.textContent = 'Asking the provider…';
-      try { const r = await request('/llm/models', { base_url: p.base_url, api_key: $('kd-key').value }); l.innerHTML = (r.models || []).slice(0, 40).map(m => '<button type="button" class="kd-m" data-model="' + esc(m) + '">' + esc(m) + '</button>').join('') || 'No models listed.'; }
+      try { const r = await request('/llm/models', { base_url: p.base_url, api_key: kdKeyVal() }); l.innerHTML = (r.models || []).slice(0, 40).map(m => '<button type="button" class="kd-m" data-model="' + esc(m) + '">' + esc(m) + '</button>').join('') || 'No models listed.'; }
       catch (e) { l.textContent = e.message; }
       return;
     }
     if (a === 'save') {
-      const key = $('kd-key').value.trim(), model = $('kd-model').value.trim();
+      const key = kdKeyVal(), model = kdModelVal();
       if (!key) { note('✗ Paste the key first.'); return; }
       if (!model) { note('✗ Pick a model first (press Find models) or type one.'); return; }
       note('Saving the key…');
@@ -138,7 +205,8 @@
       try {
         const r = await request('/llm/test', {});
         if (r.ok) {
-          $('kd-key').value = '';
+          kdKey = ''; kdModel = ''; kdModelProv = '';
+          kdKeyField().value = ''; kdModelField().value = '';
           const sum = $('mt-key'); if (sum) sum.classList.add('ok');
           keyDialog();
         } else {
@@ -158,7 +226,7 @@
     const f = e.target.closest('[data-feat]'); if (f && cat) { const feat = cat.features.find(x => x.key === f.dataset.feat); const def = feat.modes.includes(mode()); const next = !isOn(feat); if (next === def) delete own[feat.key]; else own[feat.key] = next; saveOwn(); draw(); return; }
     const stt = e.target.closest('[data-st]'); if (stt) { document.querySelectorAll('.st-tabs button').forEach(x => x.classList.toggle('on', x === stt)); if (stt.dataset.st === 'shortcut') shortcutPane(); else if (stt.dataset.st === 'auto') autoPane(); else keyDialog(); return; }
     const pv = e.target.closest('[data-prov]'); if (pv) { document.querySelectorAll('.kd-p').forEach(x => x.classList.toggle('on', x === pv)); keySteps(pv.dataset.prov); return; }
-    const mm = e.target.closest('[data-model]'); if (mm) { $('kd-model').value = mm.dataset.model; return; }
+    const mm = e.target.closest('[data-model]'); if (mm) { kdModel = mm.dataset.model; const f = $('kd-model'); if (f) f.value = kdModel; return; }
     const ka = e.target.closest('[data-kd]'); if (ka) keyAction(ka.dataset.kd);
   });
   document.addEventListener('change', e => { if (e.target && e.target.id === 'mode') { draw(); const p = $('mt-panel'); if (p && !p.hidden) drawPanel(); } });

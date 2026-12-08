@@ -59,10 +59,32 @@ class KeyDialog(unittest.TestCase):
         # modes.js/app.js without bumping the version keeps serving the old
         # file (the 2026-12-09 "no Muse card" report). Guard the bump.
         html = _read('index.html')
-        self.assertIn('/assets/modes.js?v=20261209-fix1', html)
+        self.assertIn('/assets/modes.js?v=20261209-fix2', html)
         self.assertIn('/assets/app.js?v=20261209-fix1', html)
         self.assertNotIn('modes.js?v=20261124-r6', html)
+        self.assertNotIn('modes.js?v=20261209-fix1', html)
         self.assertNotIn('app.js?v=20261124-fix2', html)
+
+    def test_key_box_is_built_once_and_rebound(self):
+        # Rebuilding the steps from an HTML string destroyed the key input
+        # while the user typed/pasted into it, so the key never landed
+        # (reported twice, 2026-12-09). The box must be one persistent node
+        # with the value kept in variables and an explicit paste path.
+        js = _read('modes.js')
+        self.assertNotIn('<input id="kd-key" type="password"', js,
+                         'key box is built from an HTML string again — it gets destroyed on re-render')
+        for frag in (
+            'function kdKeyField()',
+            "document.createElement('input')",
+            "addEventListener('paste'",
+            'navigator.clipboard.readText',
+            'Paste from clipboard',
+            'kdKeyStateSync',
+            'kdKeyVal()',
+        ):
+            self.assertIn(frag, js, f'key-box rebuild is missing: {frag!r}')
+        self.assertIn("const key = kdKeyVal(), model = kdModelVal();", js,
+                      'Save must read the stored key value, not only the field')
 
 
 if __name__ == '__main__':
