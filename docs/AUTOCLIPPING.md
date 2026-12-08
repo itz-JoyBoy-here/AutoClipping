@@ -122,9 +122,13 @@ clip or the job.
   dropped, never repaired into the winner; if none survives, a real line
   from the clip is used instead. The description is 2 sentences, written
   against the video's arc. Tags are always 6–8, hashtags 5–8.
-- **No model, no fake AI**: without Muse or Ollama the package is a
-  labelled transcript draft (`source: 'draft'`, `ai: False`), never
-  presented as AI output.
+- **Name collision (fixed 2026-12-09)**: the pre-render packaging block
+  once used the name `_dur` for the video duration. `_dur()` is the
+  module function that probes a file's duration, called earlier in the
+  same job — so assigning `_dur` made it a local of the whole job
+  function and every job died with "cannot access local variable
+  '_dur'" before any moment was found. The block now uses `_brief_dur`.
+  `tests/test_package.py::TestAppWiring` guards it.
 - **Muse first**: `llm.py` has a `muse` preset — Meta Model API,
   `https://api.meta.ai/v1`, model `muse-spark-1.3`. Set it in the Cloud AI
   settings or with env vars:

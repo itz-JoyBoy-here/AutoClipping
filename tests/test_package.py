@@ -6,6 +6,7 @@ unsupported hooks must never reach the package.
 """
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -253,6 +254,25 @@ class TestPresetAndSave(unittest.TestCase):
         self.assertEqual(saved['title'], pkg['title'])
         self.assertIn('TITLE:', saved['text'])
         self.assertIn('HASHTAGS:', saved['text'])
+
+
+class TestAppWiring(unittest.TestCase):
+    def test_packaging_block_never_shadows_the_duration_helper(self):
+        # Regression: the pre-render packaging block once used the name
+        # `_dur` for the video duration. `_dur()` is the module function
+        # that probes a file's duration (called earlier in the same job),
+        # so assigning `_dur` made it a local of the whole job function
+        # and the job died with "cannot access local variable '_dur'"
+        # before any moment was found. The block must use its own name.
+        src = open(os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), 'app.py'), encoding='utf-8').read()
+        self.assertEqual(len(re.findall(r'^def _dur\(', src, re.M)), 1)
+        # No assignment to the bare name `_dur` anywhere (`_brief_dur`
+        # is fine — the regex needs the word boundary before it).
+        self.assertEqual(len(re.findall(r'(?<![A-Za-z0-9_])_dur\s*=', src)), 0)
+        self.assertIn('video_brief', src)
+        self.assertIn('Writing titles from the whole video', src)
+        self.assertIn('_brief_dur', src)
 
 
 if __name__ == '__main__':

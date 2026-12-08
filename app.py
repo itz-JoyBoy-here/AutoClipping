@@ -552,9 +552,9 @@ def start_make(b, previous=None):
      for _c in found:
       for _tok in str(_c.get('transcript') or '').split():
        _words.append({'start': round(_t, 3), 'end': round(_t + 0.35, 3), 'text': _tok}); _t += 0.4
-    try: _dur = duration
-    except NameError: _dur = 0     # a resumed job has no duration in scope
-    _brief = _pkg.video_brief(_words, _dur, _pkg.pick_model(), 'full' if yt_words else 'clips-only')
+    try: _brief_dur = duration
+    except NameError: _brief_dur = 0     # a resumed job has no duration in scope
+    _brief = _pkg.video_brief(_words, _brief_dur, _pkg.pick_model(), 'full' if yt_words else 'clips-only')
     for _c in found:
      try:
       _cc = dict(_c); _cc['game'] = game_name or _c.get('game')
