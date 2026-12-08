@@ -1,3 +1,16 @@
+# AutoClipping
+
+**Paste a link. Get captioned 9:16 clips that are actually the best moments — with a ready-to-post title, description, hook and tags for each.**
+
+AutoClipping is [NeonClipping](https://github.com/iamajmeena/neonclipping) (AGPL-3.0, by Ajay K Meena) with two fixes:
+
+- **Two-pass moment selection** (`moments.py`): the transcript is scored across the *whole* video in 90-second windows first, and the global best windows become clips — instead of only judging the loud peaks. Mechanism adapted from [OpenShorts](https://github.com/mutonby/openshorts) (MIT). See [docs/AUTOCLIPPING.md](docs/AUTOCLIPPING.md) for the evidence and the design.
+- **Ready-to-post AI package** (`package.py`): every finished clip gets a high-CTR title (≤100 chars), description, hook, tags, hashtags and thumbnail text, grounded in what the clip actually says. Muse is the AI: set the Cloud AI preset to **Muse (Meta Model API)** with a key from [dev.meta.ai](https://dev.meta.ai), or use Ollama. With no model, the package is a clearly-labelled transcript draft, never fake AI.
+
+Everything else — captions, layouts, facecam, live clipping — is NeonClipping, unchanged. Install and run it the same way as below.
+
+---
+
 # NeonClipping
 
 **Paste a link. Get captioned 9:16 clips in about two minutes. Free, local, open-source.**

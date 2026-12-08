@@ -28,6 +28,8 @@ PRESETS = {
                    'key_url': 'https://openrouter.ai/keys', 'free': 'Many models, one key; some models are free with limits.'},
     'openai': {'label': 'OpenAI', 'base_url': 'https://api.openai.com/v1', 'model': 'gpt-4o-mini', 'key_url': 'https://platform.openai.com/api-keys', 'free': 'Paid.'},
     'lmstudio': {'label': 'LM Studio on this PC', 'base_url': 'http://127.0.0.1:1234/v1', 'model': '', 'key_url': 'https://lmstudio.ai', 'free': 'Free, runs on this PC.'},
+    'muse': {'label': 'Muse (Meta Model API)', 'base_url': 'https://api.meta.ai/v1', 'model': 'muse-spark-1.3',
+             'key_url': 'https://dev.meta.ai', 'free': 'Create a key at dev.meta.ai; see the Meta Model API docs for pricing and limits.'},
 }
 
 

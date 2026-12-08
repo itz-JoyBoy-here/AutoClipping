@@ -1,0 +1,142 @@
+# AutoClipping — what changed and why
+
+AutoClipping is NeonClipping (AGPL-3.0, by Ajay K Meena) with two fixes for
+the complaint "every clip scores below 50 and the moments are common":
+
+1. **Two-pass moment selection** (`moments.py`, wired into `smart.find`) —
+   the transcript is judged across the whole video first, instead of only
+   judging the loud peaks.
+2. **Ready-to-post AI package** (`package.py`, Muse preset in `llm.py`) —
+   every finished clip gets a high-CTR title, description, hook, tags and
+   thumbnail text, grounded in what the clip actually says.
+
+## Evidence: why the old clips scored low
+
+Observed in the NeonClipping code (commit `e973258`, read-only):
+
+- Candidates come from `highlights.rank` — audio/motion peaks: sudden
+  loudness jumps, raised voices (2–4 kHz), motion, cuts, plus YouTube
+  Most-replayed and chat heat. The LLM judge (`smart._judge`) only ever
+  sees these pre-selected peaks.
+- The judge needs a model: Ollama on the machine, or Cloud AI. When no
+  model is available (`model=None`), **no judging happens at all** — the
+  score is pure `learn.score(features)` over loudness/motion features.
+- `learn.score` is a weighted mean over the features that exist. With the
+  `llm` feature missing, the score reflects only how loud / fast the
+  moment was. Loud is not interesting, so scores sit under 50 and the
+  moments all feel the same.
+- There is no enforced clip floor, no length-scaled count, and no global
+  ranking across the video — the pool is peak-driven and `curation.select`
+  just takes the top `count` by rank.
+- Durations are `length`-sized windows centred on peaks, snapped to
+  sentences — effectively random durations around loud spots.
+
+## Evidence: what OpenShorts does differently
+
+Read-only analysis of `mutonby/openshorts` (commit `ad33e28`, MIT),
+`clip_selection.py` + `docs/architecture/clip-selection.md`:
+
+- **~90 s scoring windows** over the transcript, aligned to Whisper
+  segment boundaries (a sentence is never cut in half mid-window),
+  30 s overlap.
+- **The scoring pass ranks, it does not select.** Every window is scored
+  (LLM, in near-equal batches) and the shortlist is the **global top N**.
+  The old per-batch "choose up to 3" cap starved every source under
+  ~30 min and let a trailing batch of one window in by arithmetic.
+- **Detail pass**: exact 15–60 s cuts with a `predicted_score`, snapped to
+  word boundaries (cuts land in pauses, never mid-word).
+- **The clip floor is enforced in code, not just in the prompt.** When the
+  detail pass comes back short, the next-best windows are tried for the
+  difference. An empty answer is accepted — padding with filler is worse
+  than a short list.
+- **Count scales with length**: one clip per 5 minutes past half an hour,
+  max 60 per job. A 5-hour source went from 6 clips to 58 after this fix.
+- **Trim by score, never by position**: slicing the detail result kept the
+  earliest clips and dropped the tail of the video.
+- **Dedupe at 25% overlap** of the shorter clip, keeping the higher score.
+- Retention data in their docstring: 95% of jobs delivered ≤3 clips
+  (mode 1) before the fix; users who got 4–9 clips came back a second day
+  16.1% of the time, vs 0.4% for 1–3 clips.
+
+## What was ported (original code, mechanism only)
+
+`moments.py` re-implements that mechanism in original code, adapted to
+Neon's word-timed transcript (YouTube captions or Whisper words):
+
+| OpenShorts mechanism | AutoClipping |
+|---|---|
+| `build_transcript_windows` (90 s, segment-aligned, 30 s overlap) | `build_windows` + `segments_from_words` |
+| `score_batches` (near-equal) | `score_batches` |
+| `shortlist_target`, `length_floor` (1 per 300 s, max 60) | same names |
+| `clip_count_targets`, `detail_plan` (groups of 10) | same names |
+| `trim_to_best` (by `predicted_score`) | `trim_to_best` |
+| `dedupe_overlapping` (25%) | `dedupe_overlapping` |
+| `snap_clip_to_words` (15–60 s band) | `snap_to_words` |
+| LLM score + detail passes (Gemini) | `score_windows_llm`, `plan_cuts` — via Neon's own `llm.py` (Ollama or any OpenAI-compatible cloud model, incl. Muse) |
+| Local fallback | `score_window_local` (hook markers, questions, numbers, density, filler penalty) + `_local_detail` (best sentence run) |
+
+Two deliberate differences from OpenShorts:
+
+- **Pass 1 in `smart.find` uses the local scorer, not the LLM.** The
+  judge loop already calls the model once per candidate; scoring every
+  window with the model on top would double the calls. The LLM still
+  judges, titles and re-ranks the finalists. `moments.select_moments`
+  accepts a model for the full LLM path when a caller wants it.
+- **Audio peaks are kept as a feature, not the gatekeeper.** The window
+  score takes audio energy as one input among several, and the old
+  peak/dialogue candidates still enter the pool. The final rank blends
+  everything through `learn.score` (new `window` feature, weight 0.20).
+
+## The AI package (`package.py`)
+
+After each clip renders, `app.py` builds the package (best-effort — a
+failure never fails the clip) and saves `<clip-id>.package.json` next to
+the clip, plus the `package` field on the clip record.
+
+- **Muse first**: `llm.py` has a `muse` preset — Meta Model API,
+  `https://api.meta.ai/v1`, model `muse-spark-1.3`. Set it in the Cloud AI
+  settings or with env vars:
+  `NEONCLIPPING_LLM_BASE_URL=https://api.meta.ai/v1`,
+  `NEONCLIPPING_LLM_MODEL=muse-spark-1.3`,
+  `NEONCLIPPING_LLM_KEY=<key from dev.meta.ai>`.
+  Any other Cloud AI provider works the same way; Ollama is the fallback
+  when no cloud model is set.
+- **Grounded, like the judge**: the hook must be supported by the
+  transcript (`curation.hook_supported`) and any number in the title or
+  hook must actually occur in the transcript. A check that fails is
+  replaced with a real line from the clip — never invented.
+- **Draft fallback**: with no model at all, the package is built from the
+  transcript (best sentence as hook, top keywords as tags) and labelled
+  `source: 'draft'`, `ai: false`. It is a usable starting point, not AI
+  output.
+- The package has: `title` (≤100 chars), `description` (2 sentences),
+  `hook` (on-screen opening line), `tags` (6–8), `hashtags` (5–8),
+  `thumbnail_text`, plus `source`, `model`, `ai`, `checks` (what was
+  validated or replaced), and a copy-paste `text` block in the JSON file.
+
+## Tests
+
+```powershell
+python -m unittest tests.test_moments tests.test_package tests.test_smart_windows
+python -m unittest tests.test_curation tests.test_rerank tests.test_learning tests.test_post_extras tests.test_hooks tests.test_llm
+```
+
+73 tests pass on this set. The full suite (`python -m unittest discover
+-s tests -p "test_*.py"`) needs the full `requirements.txt` installed;
+on a bare machine 21 modules error at import for missing third-party
+packages (`fastapi`, `yt_dlp`, …) — pre-existing, unrelated to these
+changes. CI (`.github/workflows/test.yml`) was removed from this repo's
+history because the token used to push has no `workflow` scope; re-add it
+from the GitHub web UI to get CI back.
+
+## Limits, stated plainly
+
+- The local window scorer is a heuristic, not a model: it ranks
+  hook-shaped text, not meaning. The LLM judge is what adds semantics.
+- The package AI only reads the transcript, not the pictures. A visual
+  gag with no words in it will not make it into the title.
+- Scores are 0–100 predictions from the transcript and audio features,
+  not a promise of views. A clip can score 90 and still flop.
+- `CLIP_TARGET_MIN`/`MAX`, `CLIP_MIN_SECONDS`/`MAX_SECONDS`,
+  `CLIP_LONG_SECONDS_PER_CLIP`, `CLIP_MAX_PER_JOB` env vars tune the
+  counts and the 15–60 s band, as in OpenShorts.

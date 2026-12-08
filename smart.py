@@ -240,6 +240,26 @@ def find(src,duration,count,length,report,language=None,data=None,min_len=None,m
     if words and profile!='action':
         dialogue=curation.transcript_candidates(words,duration,length,max(2,pool//2),brief)
         clips=clips[:max(count,pool-len(dialogue))]+dialogue
+    if words:
+        # Two-pass transcript moments (moments.py): score EVERY 90 s window of
+        # the transcript and cut the global best, instead of only judging the
+        # loud peaks. The local scorer ranks the windows here (free, no extra
+        # model calls); the judge loop below still reads, titles and scores
+        # each one with the model when one is available.
+        import moments
+        try:
+            window_cuts=moments.select_moments(words,duration,count,model=None)
+        except Exception:
+            window_cuts=[]
+        for cut in window_cuts:
+            # No overlap pre-filter here: curation.select already resolves
+            # overlaps by rank at selection time, and dropping a window cut
+            # before it is ranked would throw away the best moment just
+            # because a loud peak sits nearby.
+            clips.append({'start':round(cut['start'],2),'end':round(cut['end'],2),'title':cut.get('title') or 'Transcript moment',
+                          'score':cut.get('predicted_score') or 0,'reason':'Transcript window %s · local score %s/100'%(cut.get('window'),cut.get('predicted_score')),
+                          'status':'done','proposal_kind':'window','hook':cut.get('hook',''),
+                          'features':{'window':min(1,max(0,(cut.get('predicted_score') or 0)/100))}})
     import intent
     direction=intent.parse(brief,duration)      # 3E: '1:35 ke paas', 'end mein', 'funny first'
     for a,b in direction['spans'][:4]:            # look inside every asked span even if nothing was loud there
