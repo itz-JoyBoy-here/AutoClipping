@@ -542,6 +542,28 @@ def start_make(b, previous=None):
       save(job,{'stage':'Reviewing finalists for complete moments'})
       smart.review_finalists(found,reviewer)
    if game_name:save(job,{'game':game_name})
+   try:      # every clip gets its ready-to-post package now, written from the
+    import package as _pkg   # whole video (one brief per job), not only after render.
+    save(job,{'stage':'Writing titles from the whole video'})
+    _words = yt_words or []
+    if not _words:
+     _words = []
+     _t = 0.0
+     for _c in found:
+      for _tok in str(_c.get('transcript') or '').split():
+       _words.append({'start': round(_t, 3), 'end': round(_t + 0.35, 3), 'text': _tok}); _t += 0.4
+    try: _dur = duration
+    except NameError: _dur = 0     # a resumed job has no duration in scope
+    _brief = _pkg.video_brief(_words, _dur, _pkg.pick_model(), 'full' if yt_words else 'clips-only')
+    for _c in found:
+     try:
+      _cc = dict(_c); _cc['game'] = game_name or _c.get('game')
+      _c['package'] = _pkg.build_package(_cc, game=game_name or _c.get('game'), brief=_brief)
+     except Exception:
+      pass
+    save(job,{'stage':'Titles ready · %s' % (_brief.get('topic') or 'whole video')})
+   except Exception:
+    pass
    dropped_frozen=[]
    used_titles_=set()
    done=[];cam_use,game_use,cam_checked,layout_use=cam,game,not b.get('cam_auto',True),layout       # facecam search is on unless switched off
@@ -691,11 +713,13 @@ def start_make(b, previous=None):
     flags_=automation.check_clip([c.get('title'),c.get('hook'),c.get('description'),' '.join(str(w.get('text','')) for w in (body.get('words') or []))])
     done.append({'flags':flags_,'caption_fixes':c.get('caption_fixes',0),'hashtags':c.get('hashtags') or [],'description':c.get('description',''),'punch_words':c.get('highlight_words') or [],'parts':c.get('parts') or {},'viral':min(99,c['score']),'axes':axes(c.get('features') or {}),'file':ej,'start':c['start'],'end':c['end'],'title':c.get('title') or 'Clip %d'%(i+1),'hook':c.get('hook',''),'score':c['score'],'reason':c.get('reason',''),'review_reason':c.get('review_reason',''),
                  'error':r.get('error'),'srt':r.get('srt'),'visual_review':c.get('visual_review')})
-    try:      # ready-to-post package (package.py): AI title/description/hook/tags, or a labelled transcript draft. Never fails the clip.
-     import package as _pkg
-     _clip=dict(c);_clip['transcript']=c.get('transcript') or ' '.join(str(w.get('text','')) for w in (body.get('words') or []));_clip['game']=game_use
-     _pack=_pkg.build_package(_clip)
-     done[-1]['package']=_pack
+    try:      # ready-to-post package (package.py): built from the whole video
+     import package as _pkg   # before rendering; rebuilt here only if the job
+     _pack = c.get('package')   # was resumed from an old checkpoint without one.
+     if not _pack:
+      _clip=dict(c);_clip['transcript']=c.get('transcript') or ' '.join(str(w.get('text','')) for w in (body.get('words') or []));_clip['game']=game_use
+      _pack=_pkg.build_package(_clip)
+     done[-1]['package']={**_pack, 'text': _pkg.package_text(_pack)}
      _pkg.save_package(DATA,ej,_pack)
     except Exception:pass
     if r.get('status')=='done':

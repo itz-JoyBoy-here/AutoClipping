@@ -89,10 +89,33 @@ Two deliberate differences from OpenShorts:
 
 ## The AI package (`package.py`)
 
-After each clip renders, `app.py` builds the package (best-effort — a
-failure never fails the clip) and saves `<clip-id>.package.json` next to
-the clip, plus the `package` field on the clip record.
+Every clip gets its package at selection time — before rendering, not
+only after it — written from the WHOLE video. One `video_brief()` call
+per job reads the full transcript (topic, arc, standout moments, people
+and numbers; `coverage: 'full'` on YouTube jobs, `'clips-only'` when the
+source has no full transcript) and every clip's package is written
+against that brief, so the title knows what the video is really about
+and what makes THIS clip the standout. The package is also shown on each
+clip card in the job view ("📋 Ready to post", with a Copy post text
+button) and saved as `<clip-id>.package.json` next to the clip, plus the
+`package` field on the clip record. A package failure never fails the
+clip or the job.
 
+- **Best title, not first title**: for each clip the model writes THREE
+  title candidates and THREE hook candidates. A transparent CTR score
+  (`ctr_score`: curiosity gap +25, a real number +15, a named thing
+  +10, a power word +10, 40–90 characters +10; generic filler −30,
+  ALL-CAPS shouting −20) picks the best of each; the alternates stay in
+  the package as `title_options` / `hook_options`. A number the clip
+  never says scores 0 — except the game's own numbers (the 6 in GTA 6).
+- **Grounding**: every candidate is checked — numbers must occur in the
+  transcript, a hook must be supported by it. A candidate that fails is
+  dropped, never repaired into the winner; if none survives, a real line
+  from the clip is used instead. The description is 2 sentences, written
+  against the video's arc. Tags are always 6–8, hashtags 5–8.
+- **No model, no fake AI**: without Muse or Ollama the package is a
+  labelled transcript draft (`source: 'draft'`, `ai: False`), never
+  presented as AI output.
 - **Muse first**: `llm.py` has a `muse` preset — Meta Model API,
   `https://api.meta.ai/v1`, model `muse-spark-1.3`. Set it in the Cloud AI
   settings or with env vars:
@@ -213,7 +236,9 @@ python -m unittest tests.test_moments tests.test_package tests.test_smart_window
 python -m unittest tests.test_curation tests.test_rerank tests.test_learning tests.test_post_extras tests.test_hooks tests.test_llm
 ```
 
-73 tests pass on this set. The full suite (`python -m unittest discover
+73 tests pass on this set (99 after the whole-video package work — the
+package tests now cover CTR scoring, the video brief and best-of-three
+title/hook selection). The full suite (`python -m unittest discover
 -s tests -p "test_*.py"`) needs the full `requirements.txt` installed;
 on a bare machine 21 modules error at import for missing third-party
 packages (`fastapi`, `yt_dlp`, …) — pre-existing, unrelated to these
