@@ -113,7 +113,8 @@ def source_range(b):
  src=DATA/(id+'.mp4');m=probe(src)
  try:start=float(b.get('start',0));end=float(b.get('end',min(30,m['duration'])))
  except (TypeError,ValueError):raise HTTPException(400,'Invalid time range.')
- if not all(map(math.isfinite,(start,end))) or not 0<=start<end<=m['duration']+.1:raise HTTPException(400,'Check start and end times.')
+ if not all(map(math.isfinite,(start,end))) or not 0<=start<end:raise HTTPException(400,'Check start and end times.')
+ if end>m['duration']+.1:raise HTTPException(400,f'The saved video is only {m["duration"]:.1f}s long, so the end cannot be later than that. To go further, re-import a longer part of the original video.')
  if end-start>600:raise HTTPException(400,'Choose a clip shorter than 10 minutes.')
  return id,src,m,start,end
 
@@ -255,7 +256,11 @@ def start_export(b,job=None):
  threading.Thread(target=work,daemon=True).start();return {'job':job}
 try:LIVE_AUTO_HOURS=max(.25,float(os.environ.get('NEONCLIPPING_LIVE_AUTO_HOURS','3')))   # unattended creator-watch sessions stop after this many hours
 except ValueError:LIVE_AUTO_HOURS=3.0
-PAD=15.0        # keep editable context around audio-first highlights; export still trims the selected range
+EDIT_BUFFER=60.0   # seconds of source kept on each side of every clip, so start/end can move later (1 min before the clip starts, 1 min after it ends). Clamped: never before 0, never past the video's own end.
+def edit_section(start,end):
+ """Video range to download for a moment: the moment plus EDIT_BUFFER on each side.
+ The start never goes before 0; the end is capped by the video itself when the section is cut."""
+ return (round(max(0.0,float(start)-EDIT_BUFFER),3),round(float(end)+EDIT_BUFFER,3))
 FAST_OVER=600   # seconds: longer videos go audio-first, short ones are downloaded whole
 def _yt(opts):
  return ytdl.YDL({'noplaylist':True,'quiet':True,'no_warnings':True,'socket_timeout':20,'retries':3,'fragment_retries':3,'concurrent_fragment_downloads':6,
@@ -587,7 +592,7 @@ def start_make(b, previous=None):
      for attempt in range(3):     # an FFmpeg crash on one section (seen on some FFmpeg 9.1 builds) must not lose the whole video
       try:
        with _yt({'format':(source_format(src_h) if attempt<2 else 'b[height<=720][ext=mp4]/b[height<=720]/b'),'merge_output_format':'mp4','outtmpl':str(DATA/(name+'.%(ext)s')),
-                 'download_ranges':download_range_func(None,[(max(0,c['start']-PAD),c['end']+PAD)])}) as y:y.download([url])
+                 'download_ranges':download_range_func(None,[edit_section(c['start'],c['end'])])}) as y:y.download([url])
        return name
       except Exception:
        if attempt==2:raise
@@ -607,7 +612,7 @@ def start_make(b, previous=None):
        c['hook']=smart._heading(model,c['transcript'])
      except Exception:pass
     if sections:
-     sid2=sections[i].result();real=section_start(p,DATA/(sid2+'.mp4'),max(0,c['start']-PAD));start=max(0,c['start']-real);end=min(_dur(DATA/(sid2+'.mp4')),start+c['end']-c['start']);words=c.get('words')
+     sid2=sections[i].result();real=section_start(p,DATA/(sid2+'.mp4'),edit_section(c['start'],c['end'])[0]);start=max(0,c['start']-real);end=min(_dur(DATA/(sid2+'.mp4')),start+c['end']-c['start']);words=c.get('words')
     else:sid2=sid;real=0;start=c['start'];end=c['end'];words=c.get('words')
     if not moments and words:
      from scene_edges import align
@@ -670,7 +675,7 @@ def start_make(b, previous=None):
     context_words=[]
     for w in full_words:
      a=float(w['start'])-real;z=float(w['end'])-real
-     if z<max(0,start-PAD) or a>end+PAD or a<end and z>start:continue
+     if z<max(0,start-EDIT_BUFFER) or a>end+EDIT_BUFFER or a<end and z>start:continue
      text=glossary.fix_text(w['text'])
      if lang=='hinglish':text=ascii_fold(to_hinglish(text)).strip()
      if text:context_words.append({'start':max(0,a),'end':z,'text':text})

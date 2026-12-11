@@ -28,6 +28,35 @@ def trim_words(words, shift, length):
         if z-a>=0.02:out.append({**w,'start':round(a,3),'end':round(z,3)})
     return out
 
+def merge_context_words(words, context_words, trim_start, trim_end):
+    """Caption words for a trim that reaches past the old clip: context words (saved in
+    saved-video time) that fall inside the new [trim_start, trim_end] range, moved to clip time.
+    Words already in the clip are untouched; anything outside the new range is dropped."""
+    length = trim_end - trim_start
+    out = list(words or [])
+    seen = set()
+    for w in out:
+        try: seen.add((round(float(w['start']), 3), round(float(w['end']), 3), str(w.get('text', ''))))
+        except (KeyError, TypeError, ValueError): pass
+    for w in context_words or []:
+        try:
+            a = float(w['start']) - trim_start; z = float(w['end']) - trim_start
+            text = str(w['text'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if z <= 0.02 or a >= length - 0.02:
+            continue
+        a = max(0.0, a); z = min(length, z)
+        if z - a < 0.02:
+            continue
+        key = (round(a, 3), round(z, 3), text)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({'start': round(a, 3), 'end': round(z, 3), 'text': text})
+    out.sort(key=lambda w: w['start'])
+    return out
+
 def latest_file(data, file):
     """If a clip was re-edited, its newer version is the one to work on (stale cards still point at the old file)."""
     seen=set()
@@ -184,8 +213,9 @@ def attach(app,data,state,probe,export,save):
                 if trim is not None:raise HTTPException(400,'Use either trim or pieces, not both.')
             if trim is not None:
                 have=probe(data/(source+'.mp4'))['duration']
-                if trim_end>have+.05:raise HTTPException(400,f'The saved video is only {have:.1f}s long here, so the end cannot be later than that.')
+                if trim_end>have+.05:raise HTTPException(400,f'The saved video is only {have:.1f}s long here, so the end cannot be later than that. To extend further, re-import a longer part of the original video.')
                 settings['words']=trim_words(settings['words'],trim_start-float(settings['start']),trim_end-trim_start)
+                settings['words']=merge_context_words(settings['words'],settings.get('context_words'),trim_start,trim_end)
                 settings['start']=trim_start;settings['end']=trim_end
             # Validate all inputs synchronously before scheduling any work.
             from layouts import geometry, output_settings

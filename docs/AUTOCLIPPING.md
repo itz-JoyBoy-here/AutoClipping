@@ -242,6 +242,42 @@ windows, so a 1-hour video costs roughly 8 extra calls plus the detail
 groups (10 windows per call) and the per-candidate judging that already
 ran. Watch the provider's free-tier daily limit on long videos.
 
+## 1-minute source buffer (fixed 2026-12-12)
+
+**The bug:** extending a saved clip's End (45s → 60s) failed silently. The
+clip's saved source was only 45.3s long — the make flow downloaded just the
+moment ±15s — so both the export and the re-edit trim refused, and "Export
+clip" showed only a small status error. The library hint ("Your exports stay
+on this computer…") is static text, not a confirmation, which made it look
+like the export had worked.
+
+**The fix:** every clip now keeps 1 min of source before its start and after
+its end (`EDIT_BUFFER = 60.0` in `app.py`, replacing the old 15s `PAD`).
+The make flow downloads the moment ±60s; the transcript context around the
+clip (`context_words`) spans the same ±60s, so extending a clip also extends
+its captions into the new region (`merge_context_words` in `reedit.py`).
+The visual editor's timeline shows up to 60s of context on each side
+(`editor.js`), and the legacy panel clamps Start/End to the saved source
+length and says so in its hint. Errors now name the saved source length and
+the remedy (re-import a longer part of the original video).
+
+**Edge cases:** at the very start of the video there is no earlier footage
+(the section starts at 0); at the very end the section simply ends at the
+video's end. A trim past the saved source still fails — now with a clear
+message naming the length.
+
+**Old clips:** clips made before this change keep their ±15s sections. The
+buffer cannot be added to them from the saved files alone — in fast mode the
+full video is never downloaded (audio + sections only), and a ranged import
+deletes the full file after cutting the part. To extend an old clip, re-import
+a longer part of the original video and make the clip again.
+
+**Tests:** `tests/test_buffer.py` (19 tests: buffer math from the real
+`edit_section`, wiring guards, caption merge, end-to-end trim extension
+through the real `/clips/reedit` endpoint). Live check on synthetic files:
+a 45.3s source still refuses 60s with the clear message; a 165.3s buffered
+source renders a real 60.2s MP4 with the tail caption word merged in.
+
 ## Tests
 
 ```powershell

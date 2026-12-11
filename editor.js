@@ -253,7 +253,8 @@
   // ---------- timeline: source context stays visible beside the edit
   function context() {
     const first = st.pieces[0], last = st.pieces.at(-1);
-    return { lead: Math.min(15, first.start), trail: Math.min(15, Math.max(0, st.base - last.end)) };
+    // Up to 1 min of saved source on each side (EDIT_BUFFER): the timeline shows the whole buffer so a trim can reach into it.
+    return { lead: Math.min(60, first.start), trail: Math.min(60, Math.max(0, st.base - last.end)) };
   }
   function syncContext() {
     const { lead, trail } = context();
