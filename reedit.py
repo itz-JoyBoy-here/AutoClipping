@@ -57,6 +57,67 @@ def merge_context_words(words, context_words, trim_start, trim_end):
     out.sort(key=lambda w: w['start'])
     return out
 
+def origin_to_derived(t, pieces):
+    """Origin-video time -> time in the clip built from `pieces` (each piece is
+    a contiguous origin range; the clip is their concatenation). None when the
+    origin time is not inside any piece (it was cut out)."""
+    acc = 0.0
+    for a, b in pieces:
+        if a <= t < b:
+            return acc + (t - a)
+        acc += (b - a)
+    return None
+
+
+def trim_pieces(pieces, start, end):
+    """Pieces (origin time) for the derived [start, end] range of a clip built
+    from `pieces`. A range past the end of the saved cut extends the last
+    piece into the origin video; a range inside it just re-cuts the pieces."""
+    out = []
+    acc = 0.0
+    for a, b in pieces:
+        length = b - a
+        lo = max(0.0, start - acc)
+        hi = min(length, end - acc)
+        if hi > lo:
+            o_a, o_b = a + lo, a + hi
+            if out and abs(out[-1][1] - o_a) < 0.001:
+                out[-1] = (out[-1][0], o_b)
+            else:
+                out.append((o_a, o_b))
+        acc += length
+    if end > acc + 0.001 and out:
+        # Past the end of the saved cut: keep going in the origin video.
+        out[-1] = (out[-1][0], out[-1][1] + (end - acc))
+    return out
+
+
+def context_to_derived(context_words, pieces):
+    """Context words (saved in origin-video time) -> clip time for a clip built
+    from `pieces`. Words outside every piece have no clip time and are dropped;
+    a word running past its piece ends at that piece's end."""
+    out = []
+    for w in context_words or []:
+        try:
+            ws = float(w['start']); we = float(w['end']); text = str(w['text'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        a = origin_to_derived(ws, pieces)
+        if a is None:
+            continue
+        z = origin_to_derived(we, pieces)
+        if z is None:
+            acc = 0.0
+            for p_a, p_b in pieces:
+                if p_a <= ws < p_b:
+                    z = acc + (p_b - p_a)
+                    break
+                acc += (p_b - p_a)
+        if z is None or z - a < 0.02:
+            continue
+        out.append({'start': round(a, 3), 'end': round(z, 3), 'text': text})
+    return out
+
 def latest_file(data, file):
     """If a clip was re-edited, its newer version is the one to work on (stale cards still point at the old file)."""
     seen=set()
@@ -212,11 +273,48 @@ def attach(app,data,state,probe,export,save):
                 settings['start']=0.0;settings['end']=round(sum(b-a for a,b in pieces),3)
                 if trim is not None:raise HTTPException(400,'Use either trim or pieces, not both.')
             if trim is not None:
-                have=probe(data/(source+'.mp4'))['duration']
-                if trim_end>have+.05:raise HTTPException(400,f'The saved video is only {have:.1f}s long here, so the end cannot be later than that. To extend further, re-import a longer part of the original video.')
-                settings['words']=trim_words(settings['words'],trim_start-float(settings['start']),trim_end-trim_start)
-                settings['words']=merge_context_words(settings['words'],settings.get('context_words'),trim_start,trim_end)
-                settings['start']=trim_start;settings['end']=trim_end
+                pieces = settings.get('segments')
+                origin = settings.get('origin_id')
+                piece_list = None
+                if pieces and origin and (data / (origin + '.mp4')).exists():
+                    try:
+                        piece_list = [(float(p['start']), float(p['end'])) for p in pieces]
+                    except (KeyError, TypeError, ValueError):
+                        piece_list = None
+                if piece_list:
+                    # A cut built from pieces of a longer origin video: the trim
+                    # times are in the cut's own time, not the origin's. Context
+                    # words are origin time, so they are mapped first.
+                    derived_len = sum(b - a for a, b in piece_list)
+                    if trim_end > derived_len + .05:
+                        import segments
+                        new_pieces = trim_pieces(piece_list, trim_start, trim_end)
+                        if not new_pieces:
+                            raise HTTPException(400, f'The start is past the end of the saved clip ({derived_len:.1f}s).')
+                        try:
+                            validated = segments.validate([{'start': a, 'end': b} for a, b in new_pieces], probe(data / (origin + '.mp4'))['duration'])
+                            settings['id'] = segments.build(data, origin, validated)
+                        except ValueError as error:
+                            raise HTTPException(400, str(error))
+                        except RuntimeError as error:
+                            raise HTTPException(500, str(error))
+                        settings['origin_id'] = origin
+                        settings['segments'] = [{'start': a, 'end': b} for a, b in validated]
+                        settings['words'] = trim_words(settings['words'], trim_start - float(settings['start']), trim_end - trim_start)
+                        # Context words in the extended region live in the new
+                        # pieces (new-clip time), not the old ones.
+                        settings['words'] = merge_context_words(settings['words'], context_to_derived(settings.get('context_words'), validated), 0.0, trim_end - trim_start)
+                        settings['start'] = 0.0; settings['end'] = round(trim_end - trim_start, 3)
+                    else:
+                        settings['words'] = trim_words(settings['words'], trim_start - float(settings['start']), trim_end - trim_start)
+                        settings['words'] = merge_context_words(settings['words'], context_to_derived(settings.get('context_words'), piece_list), trim_start, trim_end)
+                        settings['start'] = trim_start; settings['end'] = trim_end
+                else:
+                    have = probe(data / (source + '.mp4'))['duration']
+                    if trim_end > have + .05: raise HTTPException(400, f'The saved video is only {have:.1f}s long here, so the end cannot be later than that. To extend further, re-import a longer part of the original video.')
+                    settings['words'] = trim_words(settings['words'], trim_start - float(settings['start']), trim_end - trim_start)
+                    settings['words'] = merge_context_words(settings['words'], settings.get('context_words'), trim_start, trim_end)
+                    settings['start'] = trim_start; settings['end'] = trim_end
             # Validate all inputs synchronously before scheduling any work.
             from layouts import geometry, output_settings
             try:
