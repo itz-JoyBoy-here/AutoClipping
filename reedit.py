@@ -291,8 +291,12 @@ def attach(app,data,state,probe,export,save):
                         new_pieces = trim_pieces(piece_list, trim_start, trim_end)
                         if not new_pieces:
                             raise HTTPException(400, f'The start is past the end of the saved clip ({derived_len:.1f}s).')
+                        origin_dur = probe(data / (origin + '.mp4'))['duration']
+                        max_end = derived_len + max(0.0, origin_dur - piece_list[-1][1])
+                        if trim_end > max_end + .05:
+                            raise HTTPException(400, f'The original video saved here is only {origin_dur:.1f}s long, so this clip cannot go past {max_end:.1f}s. To go further, re-import a longer part of the original video.')
                         try:
-                            validated = segments.validate([{'start': a, 'end': b} for a, b in new_pieces], probe(data / (origin + '.mp4'))['duration'])
+                            validated = segments.validate([{'start': a, 'end': b} for a, b in new_pieces], origin_dur)
                             settings['id'] = segments.build(data, origin, validated)
                         except ValueError as error:
                             raise HTTPException(400, str(error))

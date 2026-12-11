@@ -270,15 +270,15 @@ message naming the length.
 they are not all stuck: a clip that was cut from pieces of a longer origin
 video (it has `origin_id` + `segments` in its record) can now be extended in
 the legacy panel too — the trim is translated into pieces and the cut is
-rebuilt from the origin, up to the origin's own end. The "GTA VI robbery
-goes wrong" clip is exactly this case: one piece 15.0–60.327s of its origin,
-so End 45.327 → 60 rebuilds it as piece 15.0–75.0 and renders a real 60s MP4
-— live-checked on synthetic files with the clip's exact record, assuming the
-origin is the moment + 15s pad (75.327s). The visual editor's "available
-source after the clip" number shows the exact headroom on the machine; if
-the origin ends sooner, the extension stops there with a clear message. A
-clip with no origin (plain section source) still cannot go past its saved
-source — re-import a longer part of the original video for those.
+rebuilt from the origin, up to the origin's own end, and past that it fails
+with the exact max ("cannot go past 45.3s"). The "GTA VI robbery goes
+wrong" clip is the edge case that proved the limit: one piece 15.0–60.327s
+of a ~60.3s origin, so its End cannot go past 45.3s from saved files — the
+visual-editor check showed 15.0s available before it and none after it.
+Its 60s version comes from the lead instead: pieces 0.327–60.327 in the
+visual editor render a real 60.00s MP4 (live-checked). A clip with no origin
+(plain section source) still cannot go past its saved source — re-import a
+longer part of the original video for those.
 
 **Tests:** `tests/test_buffer.py` (19 tests: buffer math from the real
 `edit_section`, wiring guards, caption merge, end-to-end trim extension

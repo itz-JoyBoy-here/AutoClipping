@@ -325,7 +325,8 @@ class TestSegmentsTrimExtension(unittest.TestCase):
     def test_extend_past_origin_still_fails(self):
         with self.assertRaises(HTTPException) as caught:
             self.endpoints['/clips/reedit']({'file': 's', 'trim': {'start': 0, 'end': 40}})
-        self.assertIn('saved video', str(caught.exception.detail))
+        self.assertIn('25.0s', str(caught.exception.detail))
+        self.assertIn('30.0s', str(caught.exception.detail))
         self.assertEqual(len(self.submitted), 0)
 
 
