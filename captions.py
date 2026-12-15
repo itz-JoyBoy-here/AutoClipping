@@ -109,9 +109,16 @@ def transcribe(source,start,end,data,report=lambda message:None,language=None,mo
     if not spec:
         spec=_turbo_spec()
     model_tag=Path(spec).name[:14]
-    key=f'{source.stem}-{start:.2f}-{end:.2f}-{language or "auto"}-{model_tag}-v3'
+    key=f'{source.stem}-{start:.2f}-{end:.2f}-{language or "auto"}-{model_tag}-v4'
     cached=data/(key+'.words.json')
-    if cached.exists():return json.loads(cached.read_text(encoding='utf-8'))
+    if cached.exists():
+        # cache holds the raw heard words; romanize on the way out so
+        # dictionary improvements apply without re-transcribing
+        result=json.loads(cached.read_text(encoding='utf-8'))
+        if language=='hinglish':
+            result['words']=[{**w,'text':ascii_fold(to_hinglish(w['text'])).strip()} for w in result['words']]
+            result['words']=[w for w in result['words'] if w['text']]
+        return result
     with LOCK:
         MODEL=MODELS.get(spec)
         if MODEL is None:
@@ -128,11 +135,14 @@ def transcribe(source,start,end,data,report=lambda message:None,language=None,mo
                 report(f'speech {int(segment.end)}/{int(end-start)} s')
                 for w in segment.words or []:
                     text=w.word.strip()
-                    if language=='hinglish':text=ascii_fold(to_hinglish(text)).strip()
                     if text and w.end>w.start:words.append({'start':round(max(0,w.start),3),'end':round(min(end-start,w.end),3),'text':text})
             words=collapse_repeats(words)
             result={'words':words,'language':info.language,'duration':end-start,'model':model_tag}
-            cached.write_text(json.dumps(result,ensure_ascii=False),encoding='utf-8');return result
+            cached.write_text(json.dumps(result,ensure_ascii=False),encoding='utf-8')
+            if language=='hinglish':
+                result={**result,'words':[{**w,'text':ascii_fold(to_hinglish(w['text'])).strip()} for w in words]}
+                result['words']=[w for w in result['words'] if w['text']]
+            return result
         finally:audio.unlink(missing_ok=True)
 
 def stamp(t,ass=False):
