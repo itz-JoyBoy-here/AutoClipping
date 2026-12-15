@@ -900,13 +900,14 @@ LOANWORDS_TEXT = """
 मूवर mover
 व्हाइट white
 यू you
+वाइट white
 """
 
 
 def _norm(word):
     """Spelling variants of the same Devanagari word compare equal."""
     for a, b in (('़', ''), ('ऑ', 'ओ'), ('ॉ', 'ो'), ('ऍ', 'ए'), ('ॅ', 'े'), ('ँ', 'ं'),
-                 ('ी', 'ि'), ('ू', 'ु'), ('ई', 'इ'), ('ऊ', 'उ')):
+                 ('ी', 'ि'), ('ू', 'ु'), ('ई', 'इ'), ('ऊ', 'उ'), ('्', '')):
         word = word.replace(a, b)
     return word
 
