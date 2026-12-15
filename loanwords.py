@@ -906,6 +906,8 @@ LOANWORDS_TEXT = """
 एलवन eleven
 ऑल all
 लूट loot
+नाइफ knife
+चाकू chaaku
 """
 
 
