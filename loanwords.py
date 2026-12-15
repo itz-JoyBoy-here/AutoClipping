@@ -890,6 +890,16 @@ LOANWORDS_TEXT = """
 बैलेंस्ड balanced
 इंस्टेंटली instantly
 कनवॉय convoy
+सबटाइटाल्स subtitles
+सबटाइटाल subtitle
+एडजेस्ट adjust
+हिडन्स hidden
+सिक्स six
+बॉयस boys
+बोइस boys
+मूवर mover
+व्हाइट white
+यू you
 """
 
 
