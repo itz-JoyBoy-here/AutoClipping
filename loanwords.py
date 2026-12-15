@@ -901,6 +901,11 @@ LOANWORDS_TEXT = """
 व्हाइट white
 यू you
 वाइट white
+क्वाइट quite
+बोतल bottle
+एलवन eleven
+ऑल all
+लूट loot
 """
 
 
