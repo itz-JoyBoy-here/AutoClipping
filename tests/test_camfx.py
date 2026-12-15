@@ -182,7 +182,9 @@ class LoanwordTests(unittest.TestCase):
     def test_english_words_written_in_devanagari_get_their_english_spelling(self):
         from translit import to_hinglish
         cases = {'पुलिस': 'police', 'पोलिस': 'police', 'फोन': 'phone', 'फ़ोन': 'phone', 'गेम': 'game', 'कार': 'car', 'मोबाइल': 'mobile',
-                 'जीटीए': 'gta', 'स्ट्रीमर': 'streamer', 'वायरल': 'viral', 'क्लिप': 'clip', 'हेलीकॉप्टर': 'helicopter'}
+                 'जीटीए': 'gta', 'स्ट्रीमर': 'streamer', 'वायरल': 'viral', 'क्लिप': 'clip', 'हेलीकॉप्टर': 'helicopter',
+                 'गेमप्ले': 'gameplay', 'बंकर': 'bunker', 'लियोनिडा': 'leonida', 'लूसिया': 'lucia', 'जेसन': 'jason',
+                 'कंटेंट': 'content', 'क्रिएटर': 'creator', 'कॉपीराइट': 'copyright', 'क्लेम': 'claim', 'रेंडर': 'render'}
         for dev, eng in cases.items():
             self.assertEqual(to_hinglish(dev), eng, dev)
 
