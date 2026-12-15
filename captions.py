@@ -119,6 +119,7 @@ def transcribe(source,start,end,data,report=lambda message:None,language=None,mo
             result['words']=[{**w,'text':ascii_fold(to_hinglish(w['text'])).strip()} for w in result['words']]
             result['words']=[w for w in result['words'] if w['text']]
         return result
+    data.mkdir(parents=True,exist_ok=True)  # cache folder may not exist yet for a new project
     with LOCK:
         MODEL=MODELS.get(spec)
         if MODEL is None:
