@@ -86,7 +86,7 @@
   function build() {
     const sec = document.createElement('section');
     sec.id = 'clip-editor-view'; sec.hidden = true;
-    sec.innerHTML = '<section class="library-heading"><h2>Clip editor</h2><span class="ed-note" id="ed-note" role="status"></span></section>' +
+    sec.innerHTML = '<section class="library-heading"><h2>Clip editor</h2><span class="ed-current" id="ed-current"></span><span class="ed-note" id="ed-note" role="status"></span></section>' +
       '<div class="ed-grid"><aside class="ed-list panel"><button type="button" class="mini-btn" id="ed-sort">Sort: newest</button><div id="ed-list"></div></aside>' +
       '<div class="ed-center panel"><div class="ed-stage" id="ed-stage"><canvas id="ed-canvas" width="540" height="960"></canvas><div class="ed-safe" id="ed-safe" hidden></div><div class="ed-hook" id="ed-hook"></div><div class="ed-cap" id="ed-cap" title="Drag up or down to move the captions"></div></div>' +
       '<div class="ed-bar"><button class="mini-btn primary" id="ed-play" aria-label="Play or pause">▶</button><span id="ed-clock" class="muted">0:00.0 / 0:00.0</span><button class="mini-btn" id="ed-undo" disabled>↶</button><button class="mini-btn" id="ed-redo" disabled>↷</button>' +
@@ -182,7 +182,12 @@
     const v = $('ed-src'); v.src = '/media/' + base.id; v.muted = false;
     vt = 0; playing = false; curPiece = 0; $('ed-play').textContent = '▶';
     $('ed-count').textContent = info.video_clips > 1 ? '(' + info.video_clips + ')' : '';
-    note(''); loadList();
+    note(''); loadList().then(() => {
+      const cur = clips.find(c => c.id === file);
+      const label = $('ed-current'); if (label) label.textContent = cur ? 'Now editing: ' + cur.title : '';
+      const entry = document.querySelector('#ed-list [data-clip="' + file + '"]');
+      if (entry) entry.scrollIntoView({ block: 'center' });
+    });
     v.onloadeddata = () => { seekTo(0); afterChange(); };
     v.onseeked = () => { if (!playing) { paint(); if (tab === 'framing') drawFrame(); } };
     afterChange();
