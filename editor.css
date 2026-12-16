@@ -31,7 +31,7 @@ body:has(#clip-editor-view:not([hidden])) :is(main > header,main > footer,#readi
 .ed-pane h4{margin:6px 0 0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#9a9aa8}
 .ed-row{display:flex;flex-wrap:wrap;gap:6px}
 .ed-chip{border:1px solid #26262f;background:#16161d;color:inherit;border-radius:10px;padding:6px 11px;cursor:pointer;font-size:13px}
-.ed-chip.on{border-color:#ff3d6e;background:#2a1520}
+.ed-chip.on{border-color:#ff3d6e;background:#2a1520;box-shadow:0 0 0 1px #ff3d6e;font-weight:700}
 .ed-styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
 .ed-style{border:1px solid #26262f;background:#0a0a0f;border-radius:12px;padding:8px 4px 6px;cursor:pointer;color:inherit;display:flex;flex-direction:column;gap:4px;align-items:center}
 .ed-style.on{border-color:#ff3d6e;box-shadow:0 0 0 1px #ff3d6e}
