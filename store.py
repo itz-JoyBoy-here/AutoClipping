@@ -133,7 +133,7 @@ def source_path_for(data, title):
     candidate = folder_path / (base_name + ".mp4")
     version = 1
     while candidate.name in taken:
-        candidate = folder_path / ("%s-%d.mp4" % (base_name, version))
+        candidate = folder_path / ("%s_%d.mp4" % (base_name, version))
         version += 1
     return candidate
 
@@ -172,7 +172,7 @@ def rename_sources(data):
         version = 1
         taken = {f.name for f in root.rglob("*.mp4")}
         while destination.name in taken:
-            destination = path.parent / ("%s-%d.mp4" % (slug(title, "source-video"), version))
+            destination = path.parent / ("%s_%d.mp4" % (slug(title, "source-video"), version))
             version += 1
         try:
             path.rename(destination)
@@ -192,8 +192,8 @@ def subtitle(data, file_id, kind):
 
 
 def slug(title, fallback="clip"):
-    text = re.sub(r"[^A-Za-z0-9]+", "-", str(title or "")).strip("-").lower()
-    return (text[:60].strip("-") or fallback)
+    text = re.sub(r"[^A-Za-z0-9]+", "_", str(title or "")).strip("_").lower()
+    return (text[:60].strip("_") or fallback)
 
 
 def export_path(data, title):
@@ -204,7 +204,7 @@ def export_path(data, title):
     candidate = folder_path / (base_name + ".mp4")
     version = 1
     while candidate.name in taken:
-        candidate = folder_path / ("%s-%d.mp4" % (base_name, version))
+        candidate = folder_path / ("%s_%d.mp4" % (base_name, version))
         version += 1
     return candidate
 
@@ -287,6 +287,7 @@ def migrate(data):
                 continue
     moved += rename_exports(data)
     moved += rename_sources(data)
+    moved += underscore_names(data)
     return moved
 
 
@@ -321,7 +322,7 @@ def rename_exports(data):
         version = 1
         taken = {f.name for f in (data / "exports").rglob("*.mp4")}
         while destination.name in taken:
-            destination = current.parent / ("%s-%d.mp4" % (slug(title), version))
+            destination = current.parent / ("%s_%d.mp4" % (slug(title), version))
             version += 1
         try:
             current.rename(destination)
@@ -332,4 +333,38 @@ def rename_exports(data):
             renamed += 1
         except OSError:
             continue
+    return renamed
+
+
+def underscore_names(data):
+    """Rename hyphen-named exports/sources to underscores, updating records."""
+    data = Path(data)
+    renamed = 0
+    for root_name in ("exports", "sources"):
+        root = data / root_name
+        if not root.exists():
+            continue
+        for path in sorted(root.rglob("*.mp4")):
+            if "-" not in path.stem or _HEX.match(path.stem):
+                continue
+            destination = path.with_name(path.name.replace("-", "_"))
+            version = 1
+            while destination.exists():
+                destination = path.with_name(path.stem.replace("-", "_") + "_%d.mp4" % version)
+                version += 1
+            try:
+                path.rename(destination)
+                renamed += 1
+            except OSError:
+                continue
+            # point any record that named the old file at the new name
+            records_root = data / "records"
+            if records_root.exists():
+                for record_path in records_root.rglob("*.json"):
+                    try:
+                        text = record_path.read_text(encoding="utf-8")
+                    except OSError:
+                        continue
+                    if path.name in text:
+                        record_path.write_text(text.replace(path.name, destination.name), encoding="utf-8")
     return renamed

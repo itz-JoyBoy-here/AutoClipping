@@ -11,7 +11,7 @@ class StoreTests(unittest.TestCase):
         b = store.export_path(self.data, 'GTA 6 Car Theft Gone Wrong!'); b.write_bytes(b'x')
         c = store.export_path(self.data, 'GTA 6 Car Theft Gone Wrong!')
         self.assertEqual([a.name, b.name, c.name],
-                         ['gta-6-car-theft-gone-wrong.mp4', 'gta-6-car-theft-gone-wrong-1.mp4', 'gta-6-car-theft-gone-wrong-2.mp4'])
+                         ['gta_6_car_theft_gone_wrong.mp4', 'gta_6_car_theft_gone_wrong_1.mp4', 'gta_6_car_theft_gone_wrong_2.mp4'])
         self.assertEqual(a.parent.parent.name, 'exports'); self.assertEqual(a.parent.name, self.today)
     def test_media_resolves_export_name(self):
         job = 'a' * 32
@@ -70,11 +70,11 @@ class RenameExportTests(unittest.TestCase):
             record = {'settings': {'title': 'GTA 6 Car Theft Gone Wrong'}, 'result': {'status': 'done', 'file': job}}
             (store.records(data) / (job + '.json')).write_text(json.dumps(record))
             store.migrate(data)
-            renamed = list((data / 'exports').rglob('gta-6-car-theft-gone-wrong.mp4'))
+            renamed = list((data / 'exports').rglob('gta_6_car_theft_gone_wrong.mp4'))
             self.assertEqual(len(renamed), 1)
             saved = json.loads(store.record_path(data, job).read_text())
-            self.assertEqual(saved['result']['export_name'], 'gta-6-car-theft-gone-wrong.mp4')
-            self.assertEqual(store.media(data, job).name, 'gta-6-car-theft-gone-wrong.mp4')
+            self.assertEqual(saved['result']['export_name'], 'gta_6_car_theft_gone_wrong.mp4')
+            self.assertEqual(store.media(data, job).name, 'gta_6_car_theft_gone_wrong.mp4')
 
 class DateFolderTests(unittest.TestCase):
     def test_new_files_go_to_today_and_resolver_finds_old_dates(self):
@@ -85,9 +85,9 @@ class DateFolderTests(unittest.TestCase):
             old = data / 'sources' / '2026-12-01'; old.mkdir(parents=True)
             (old / ('f' * 32 + '.mp4')).write_bytes(b'x')
             self.assertEqual(store.source(data, 'f' * 32).parent.name, '2026-12-01')
-            flat = data / 'exports' / 'old-clip.mp4'; flat.write_bytes(b'x')
+            flat = data / 'exports' / 'old_clip.mp4'; flat.write_bytes(b'x')
             store.migrate(data)
-            self.assertTrue((data / 'exports' / today / 'old-clip.mp4').exists())
+            self.assertTrue((data / 'exports' / today / 'old_clip.mp4').exists())
 
 class SourceNameTests(unittest.TestCase):
     def test_source_named_by_title_and_found_by_id(self):
@@ -96,8 +96,8 @@ class SourceNameTests(unittest.TestCase):
             path = store.source_path_for(data, 'GTA VI Secret Places LIVE!')
             path.write_bytes(b'x')
             store.register_source(data, 'a' * 32, 'GTA VI Secret Places LIVE!', path)
-            self.assertEqual(path.name, 'gta-vi-secret-places-live.mp4')
-            self.assertEqual(store.source(data, 'a' * 32).name, 'gta-vi-secret-places-live.mp4')
+            self.assertEqual(path.name, 'gta_vi_secret_places_live.mp4')
+            self.assertEqual(store.source(data, 'a' * 32).name, 'gta_vi_secret_places_live.mp4')
     def test_old_hex_source_renamed_from_request_title(self):
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp); store.ensure(data)
@@ -105,4 +105,4 @@ class SourceNameTests(unittest.TestCase):
             (store.sources(data) / (job + '.mp4')).write_bytes(b'x')
             (store.records(data) / (job + '.request.json')).write_text(json.dumps({'url': 'u', 'title': 'My Stream Title'}))
             store.migrate(data)
-            self.assertEqual(store.source(data, job).name, 'my-stream-title.mp4')
+            self.assertEqual(store.source(data, job).name, 'my_stream_title.mp4')
