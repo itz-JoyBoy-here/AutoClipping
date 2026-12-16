@@ -207,7 +207,7 @@ def migrate(data):
         if not root.exists():
             continue
         for path in sorted(root.iterdir()):
-            if not path.is_file():
+            if not path.is_file() or path.name in ("jobs.sqlite3", "youtube-feed.store"):
                 continue
             destination = folder(data, name, path.stat().st_mtime) / path.name
             if destination.exists():
