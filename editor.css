@@ -39,7 +39,7 @@ body:has(#clip-editor-view:not([hidden])) :is(main > header,main > footer,#readi
 .ed-style small{color:#9a9aa8;font-size:10px}
 .ed-lays{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}
 .ed-lay{border:1px solid #26262f;background:#16161d;border-radius:12px;padding:6px 2px;cursor:pointer;color:inherit;display:flex;flex-direction:column;align-items:center;gap:3px}
-.ed-lay.on{border-color:#ff3d6e;background:#2a1520}
+.ed-lay.on{border-color:#ff3d6e;background:#2a1520;box-shadow:0 0 0 1px #ff3d6e;font-weight:700}
 .ed-lay small{font-size:10px;color:#9a9aa8}
 .ed-framewrap{border-radius:10px;overflow:hidden;background:#000}
 .ed-frame{width:100%;display:block;cursor:move;touch-action:none}

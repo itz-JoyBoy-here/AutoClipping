@@ -15,7 +15,7 @@ body.rb-open .right-bar{transform:none}
 .rb-pane h4{margin:4px 0 0;font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:#9a9aa8}
 .rb-row{display:flex;flex-wrap:wrap;gap:6px}
 .rb-chip{border:1px solid #26262f;background:#16161d;color:inherit;border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer}
-.rb-chip.on{border-color:#ff3d6e;background:#2a1520}
+.rb-chip.on{border-color:#ff3d6e;background:#2a1520;box-shadow:0 0 0 1px #ff3d6e;font-weight:700}
 .rb-styles{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 .rb-style{border:1px solid #26262f;background:#0a0a0f;border-radius:10px;padding:4px;cursor:pointer;color:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}
 .rb-style.on{border-color:#ff3d6e;box-shadow:0 0 0 1px #ff3d6e}
@@ -23,7 +23,7 @@ body.rb-open .right-bar{transform:none}
 .rb-style small{font-size:10px;color:#9a9aa8}
 .rb-lays{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .rb-lay{border:1px solid #26262f;background:#16161d;border-radius:10px;padding:6px 2px;cursor:pointer;color:inherit;display:flex;flex-direction:column;align-items:center;gap:3px}
-.rb-lay.on{border-color:#ff3d6e;background:#2a1520}
+.rb-lay.on{border-color:#ff3d6e;background:#2a1520;box-shadow:0 0 0 1px #ff3d6e;font-weight:700}
 .rb-lay small{font-size:10px;color:#9a9aa8}
 .rb-chk{display:flex;gap:6px;align-items:center;font-size:12px}
 .rb-text{background:#16161d;border:1px solid #26262f;color:inherit;border-radius:10px;padding:8px;font-size:12px}
