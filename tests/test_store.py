@@ -27,11 +27,11 @@ class StoreTests(unittest.TestCase):
         (self.data / (src + '.mp4')).write_bytes(b'x')
         (self.data / 'weights.json').write_text('{}')
         moved = store.migrate(self.data)
-        self.assertEqual(moved, 6)  # 5 moves + 1 export rename
+        self.assertEqual(moved, 8)  # 5 moves + export/subtitle/cover renames
         self.assertTrue((self.data / 'exports' / self.today / 'clip.mp4').exists())
         self.assertTrue((self.data / 'records' / self.today / (clip + '.json')).exists())
-        self.assertTrue((self.data / 'subtitles' / self.today / (clip + '.srt')).exists())
-        self.assertTrue((self.data / 'thumbnails' / self.today / (clip + '.cover.jpg')).exists())
+        self.assertTrue((self.data / 'subtitles' / self.today / 'clip.srt').exists())
+        self.assertTrue((self.data / 'thumbnails' / self.today / 'clip_cover.jpg').exists())
         self.assertTrue((self.data / 'sources' / self.today / (src + '.mp4')).exists())
         self.assertTrue((self.data / 'weights.json').exists())
     def test_migrate_leftovers(self):

@@ -46,8 +46,8 @@ def hook_until(settings):
 def make(data, job, title='', hook='', hook_visible=0.0):
     """Create (or reuse) DATA/<job>.cover.jpg and return its path."""
     data = Path(data)
-    clip = data / (job + '.mp4')
-    out = store.thumbnails(data) / (job + '.cover.jpg')
+    clip = store.media(data, job)
+    out = store.thumbnails(data) / (store.slug(title or hook or 'clip') + '_cover.jpg')
     if out.exists():
         return out
     if not clip.exists():
@@ -62,7 +62,7 @@ def make(data, job, title='', hook='', hook_visible=0.0):
         else:
             text = ''                                          # short clip: its own heading already is the title
     command = ['ffmpeg', '-y', '-v', 'error', '-i', str(clip), '-ss', f'{t:.2f}', '-frames:v', '1', '-update', '1', '-q:v', '2']
-    ass_file = data / (job + '.cover.ass')
+    ass_file = store.thumbnails(data) / (out.stem + '.ass')
     try:
         if text:
             from captions import hook_lines

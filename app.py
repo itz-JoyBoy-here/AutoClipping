@@ -211,9 +211,9 @@ def start_export(b,job=None):
     original,end_tag=g2.rsplit('[base]',1)
     g2=original+'[effect_input]'+end_tag+';'+clip_effects.progress_filter(width,height,dur,fps)
    visible_words=masked if b.get('captions') else []
-   ass,srt=write_captions(visible_words,style,store.subtitles(DATA),job,hook_text,caption_pos,hook_y,width,height,b.get('caption_anim') or 'highlight',b)
+   ass,srt=write_captions(visible_words,style,store.subtitles(DATA),out.stem,hook_text,caption_pos,hook_y,width,height,b.get('caption_anim') or 'highlight',b)
    if visible_words:
-    (store.subtitles(DATA)/(job+'.vtt')).write_text(subtitles.write_track(subtitles.parse_track((store.subtitles(DATA)/srt).read_text(encoding='utf-8'),allow_overlap=True),'vtt',allow_overlap=True),encoding='utf-8')
+    (store.subtitles(DATA)/(out.stem+'.vtt')).write_text(subtitles.write_track(subtitles.parse_track((store.subtitles(DATA)/srt).read_text(encoding='utf-8'),allow_overlap=True),'vtt',allow_overlap=True),encoding='utf-8')
    if plan:styling.append_ass(store.subtitles(DATA)/ass,plan,dur)
    fc=g2+f";[base]ass=filename={(store.subtitles(DATA)/ass).relative_to(DATA).as_posix()}[v]"
    audio_source='[0:a]'

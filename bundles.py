@@ -35,7 +35,7 @@ def build_bundle(data, files, folder):
                         archive.write(source,stem+extension)
                 try:
                     import cover
-                    archive.write(cover.make(data,file,title,str(settings.get('hook') or ''),cover.hook_until(settings)),stem+'-cover.jpg')
+                    archive.write(cover.make(data,file,title,str(settings.get('hook') or ''),cover.hook_until(settings)),stem+'_cover.jpg')
                 except Exception:
                     pass          # a missing cover never blocks the clips themselves
                 item={'file':file,'download':stem+'.mp4','title':title,'hook':settings.get('hook',''),

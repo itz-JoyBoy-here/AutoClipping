@@ -188,6 +188,16 @@ def record_path(data, file_id):
 
 
 def subtitle(data, file_id, kind):
+    record = record_path(data, file_id)
+    if record.exists():
+        try:
+            name = json.loads(record.read_text(encoding="utf-8")).get("result", {}).get("export_name")
+        except (ValueError, OSError):
+            name = None
+        if name:
+            candidate = _find(data, Path(name).stem + "." + kind, ("subtitles",))
+            if candidate.exists():
+                return candidate
     return _find(data, file_id + "." + kind, ("subtitles",))
 
 
@@ -288,6 +298,7 @@ def migrate(data):
     moved += rename_exports(data)
     moved += rename_sources(data)
     moved += underscore_names(data)
+    moved += rename_sidecars(data)
     return moved
 
 
@@ -367,4 +378,43 @@ def underscore_names(data):
                         continue
                     if path.name in text:
                         record_path.write_text(text.replace(path.name, destination.name), encoding="utf-8")
+    return renamed
+
+
+def rename_sidecars(data):
+    """Subtitle/cover files get the clip's underscore title name, like exports."""
+    data = Path(data)
+    renamed = 0
+    records_root = data / "records"
+    if not records_root.exists():
+        return 0
+    for record_path in sorted(records_root.rglob("*.json")):
+        if record_path.name.endswith((".state.json", ".request.json", ".resume.json", ".words.json", ".package.json", ".source.json")):
+            continue
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            continue
+        result = record.get("result") or {}
+        if result.get("status") != "done":
+            continue
+        file_id = record_path.stem
+        stem = Path(result.get("export_name") or "").stem or slug((record.get("settings") or {}).get("title") or "clip")
+        for kind in ("srt", "vtt", "ass"):
+            current = _find(data, file_id + "." + kind, ("subtitles",))
+            if current.exists():
+                destination = current.parent / (stem + "." + kind)
+                if not destination.exists():
+                    try:
+                        current.rename(destination); renamed += 1
+                    except OSError:
+                        pass
+        cover = _find(data, file_id + ".cover.jpg", ("thumbnails",))
+        if cover.exists():
+            destination = cover.parent / (stem + "_cover.jpg")
+            if not destination.exists():
+                try:
+                    cover.rename(destination); renamed += 1
+                except OSError:
+                    pass
     return renamed
