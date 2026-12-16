@@ -19,7 +19,7 @@ import shutil
 import time
 from pathlib import Path
 
-FOLDERS = ("sources", "exports", "subtitles", "thumbnails", "records", "cache", "config", "logs")
+FOLDERS = ("sources", "exports", "ready_to_post", "subtitles", "thumbnails", "records", "cache", "config", "logs")
 
 
 def ensure(data):
@@ -29,7 +29,7 @@ def ensure(data):
     return data
 
 
-DATED = ("sources", "exports", "subtitles", "thumbnails", "records")
+DATED = ("sources", "exports", "ready_to_post", "subtitles", "thumbnails", "records")
 
 
 def base(data, name):
@@ -105,10 +105,10 @@ def media(data, file_id):
         except (ValueError, OSError):
             name = None
         if name:
-            candidate = _find(data, Path(str(name)).name, ("exports",))
+            candidate = _find(data, Path(str(name)).name, ("exports", "ready_to_post"))
             if candidate.exists():
                 return candidate
-    found = _find(data, file_id + ".mp4", ("exports", "sources"))
+    found = _find(data, file_id + ".mp4", ("exports", "ready_to_post", "sources"))
     if found.exists():
         return found
     # last resort: the export was renamed to the clip title but the record
@@ -576,3 +576,38 @@ def rename_clip(data, file_id, title):
             except OSError:
                 pass
     return {"title": title, "export_name": result.get("export_name"), "moved": moved}
+
+
+def set_ready(data, file_id, ready):
+    """Mark a clip ready to post: move its export between
+    exports/<date>/ and ready_to_post/<date>/, keeping the same date folder."""
+    data = Path(data)
+    record = record_path(data, file_id)
+    if not record.exists():
+        raise FileNotFoundError("Clip not found.")
+    payload = json.loads(record.read_text(encoding="utf-8"))
+    settings = payload.setdefault("settings", {})
+    result = payload.setdefault("result", {})
+    current = media(data, file_id)
+    if not current.exists():
+        raise FileNotFoundError("Clip file not found.")
+    date_name = current.parent.name
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_name):
+        date_name = time.strftime("%Y-%m-%d", time.localtime(current.stat().st_mtime))
+    target_root = "ready_to_post" if ready else "exports"
+    target_dir = data / target_root / date_name
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / current.name
+    if target != current:
+        if target.exists():
+            stem, suffix = current.stem, current.suffix
+            version = 1
+            while target.exists():
+                target = target_dir / ("%s_%d%s" % (stem, version, suffix))
+                version += 1
+        current.rename(target)
+    settings["ready"] = bool(ready)
+    result["export_name"] = target.name
+    result["export_path"] = str(target)
+    record.write_text(json.dumps(payload), encoding="utf-8")
+    return {"ready": bool(ready), "export_name": target.name, "folder": target_root + "/" + date_name}

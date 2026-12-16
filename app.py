@@ -96,6 +96,11 @@ def rename_clip_route(id:str,b:dict):
  try:return store.rename_clip(DATA,id,str(b.get('title') or ''))
  except ValueError as e:raise HTTPException(400,str(e))
  except FileNotFoundError:raise HTTPException(404,'Clip not found.')
+@app.post('/clips/{id}/ready')
+def ready_route(id:str,b:dict):
+ if not id.isalnum():raise HTTPException(400,'Invalid clip.')
+ try:return store.set_ready(DATA,id,bool(b.get('ready')))
+ except FileNotFoundError as e:raise HTTPException(404,str(e))
 @app.get('/library')
 def library():
  records=[]
@@ -111,7 +116,7 @@ def library():
       import learn;wt_=st_.get('weights_used') if isinstance(st_.get('weights_used'),dict) else learn.DEFAULT
       sc_=min(99,round(100*learn.score(st_['features'],{k:float(wt_.get(k,learn.DEFAULT[k])) for k in learn.FEATURES})))
      except Exception:sc_=None
-    records.append({'score':sc_,'score_parts':st_.get('viral_parts') or {},'id':f.stem,'title':j.get('settings',{}).get('title') or 'NeonClipping clip','created':f.stat().st_mtime,'meta':result.get('meta',{}),'settings':j.get('settings',{}),'srt':bool(result.get('srt')) and store.subtitle(DATA,f.stem,'srt').exists(),**app.reedit_metadata(f.stem,j,groups)})
+    records.append({'score':sc_,'score_parts':st_.get('viral_parts') or {},'id':f.stem,'title':j.get('settings',{}).get('title') or 'NeonClipping clip','created':f.stat().st_mtime,'meta':result.get('meta',{}),'settings':j.get('settings',{}),'ready':bool(st_.get('ready')),'srt':bool(result.get('srt')) and store.subtitle(DATA,f.stem,'srt').exists(),**app.reedit_metadata(f.stem,j,groups)})
   except (ValueError,OSError):pass
  return sorted(records,key=lambda j:j['created'],reverse=True)
 

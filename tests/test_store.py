@@ -190,3 +190,30 @@ class RenameClipTests(unittest.TestCase):
             self.assertTrue(package["text"].startswith("TITLE: New title"))
             self.assertEqual(package["description"], "Keep me")
             self.assertEqual(package["hook"], "Keep hook")
+
+
+class ReadyToggleTests(unittest.TestCase):
+    def test_ready_moves_between_exports_and_ready_to_post_same_date(self):
+        import json as _json
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            exp_dir = data / "exports" / "2026-12-16"
+            exp_dir.mkdir(parents=True)
+            exp = exp_dir / "my_clip.mp4"
+            exp.write_bytes(b"v")
+            rec = store.records(data) / "abc123.json"
+            rec.write_text(_json.dumps({"settings": {"title": "My clip"},
+                                         "result": {"status": "done", "export_name": "my_clip.mp4"}}))
+            out = store.set_ready(data, "abc123", True)
+            self.assertTrue(out["ready"])
+            self.assertEqual(out["folder"], "ready_to_post/2026-12-16")
+            self.assertTrue((data / "ready_to_post" / "2026-12-16" / "my_clip.mp4").exists())
+            self.assertFalse(exp.exists())
+            self.assertEqual(store.media(data, "abc123").parent.parent.name, "ready_to_post")
+            payload = _json.loads(rec.read_text())
+            self.assertTrue(payload["settings"]["ready"])
+            out = store.set_ready(data, "abc123", False)
+            self.assertFalse(out["ready"])
+            self.assertEqual(out["folder"], "exports/2026-12-16")
+            self.assertTrue(exp.exists())
+            self.assertFalse(_json.loads(rec.read_text())["settings"]["ready"])
