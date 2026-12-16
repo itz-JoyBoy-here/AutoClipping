@@ -3,6 +3,7 @@
 Frame descriptions are model observations, not verified game-event labels.
 No model weights are downloaded or images sent to a hosted provider.
 """
+import store
 import base64
 import hashlib
 import json
@@ -114,15 +115,15 @@ def attach(app,data,state,probe):
     @app.post('/vision/review')
     def request(body:dict):
         name=str(body.get('id',''))
-        if not name.isalnum() or not (data/(name+'.mp4')).exists():raise HTTPException(400,'Load a source video first.')
+        if not name.isalnum() or not store.source(data,name).exists():raise HTTPException(400,'Load a source video first.')
         try:
             import math
-            start,end=float(body.get('start',0)),float(body['end']);duration=float(probe(data/(name+'.mp4'))['duration'])
+            start,end=float(body.get('start',0)),float(body['end']);duration=float(probe(store.source(data,name))['duration'])
             if not all(map(math.isfinite,(start,end))) or not 0<=start<end<=duration+.1 or end-start>600:raise ValueError('Choose a source passage shorter than ten minutes.')
         except (ValueError,TypeError,KeyError) as error:raise HTTPException(400,str(error))
         if not model():raise HTTPException(409,'No compatible local Gemma4 vision model is available.')
         job=uuid.uuid4().hex;state[job]={'status':'running','message':'Starting local visual review…'}
         def work():
-            try:state[job]={'status':'done','review':review(data/(name+'.mp4'),start,end-start,data,lambda text:state[job].update(message=text))}
+            try:state[job]={'status':'done','review':review(store.source(data,name),start,end-start,data,lambda text:state[job].update(message=text))}
             except Exception as error:state[job]={'status':'error','error':str(error)[-500:]}
         threading.Thread(target=work,daemon=True).start();return {'job':job}

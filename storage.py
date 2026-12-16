@@ -6,6 +6,7 @@ made again (downloads, previews, temporary audio).
 """
 from pathlib import Path
 import json, os, re, shutil, time
+import store
 
 RECENT = 15 * 60
 HEX = re.compile(r'^[a-f0-9]{32}$')
@@ -46,7 +47,7 @@ def _inside(data, path):
 def clip_records(data):
     """{clip id: record} for finished clips (clip id = file stem of its mp4 and json)."""
     out = {}
-    for f in Path(data).glob('*.json'):
+    for f in list((Path(data)/'records').glob('*.json'))+list(Path(data).glob('*.json')):
         if f.name.endswith(SKIP_JSON) or not HEX.match(f.stem):
             continue
         try:
@@ -60,8 +61,11 @@ def clip_records(data):
 
 def clip_files(data, clip_id):
     data = Path(data)
-    names = [clip_id + ext for ext in ('.mp4', '.json', '.ass', '.srt', '.vtt', '.cover.jpg')]
-    return [data / n for n in names if (data / n).exists()]
+    found = [store.media(data, clip_id), store.record_path(data, clip_id),
+             store.subtitle(data, clip_id, 'ass'), store.subtitle(data, clip_id, 'srt'),
+             store.subtitle(data, clip_id, 'vtt'), store.thumbnails(data) / (clip_id + '.cover.jpg'),
+             store.records(data) / (clip_id + '.package.json')]
+    return [f for f in found if f.exists()]
 
 
 def _newest(path):
@@ -113,7 +117,7 @@ def plan(data, action, days=30, now=None):
                 files.append(d)
     elif action in ('orphans', 'sources'):
         used = _used_sources(clips.values())
-        for f in data.glob('*.mp4'):
+        for f in list((data/'sources').glob('*.mp4'))+list(data.glob('*.mp4')):
             # a video imported today may still be open in the editor, so unused sources must be a day old
             if f.stem in clips or not _old(f, now, 86400 if action == 'orphans' else 3600):
                 continue
@@ -124,7 +128,7 @@ def plan(data, action, days=30, now=None):
     elif action == 'old_clips':
         cutoff = now - max(1, int(days)) * 86400
         for clip_id in clips:
-            mp4 = data / (clip_id + '.mp4')
+            mp4 = store.media(data, clip_id)
             if mp4.exists() and mp4.stat().st_mtime < cutoff:
                 files.extend(clip_files(data, clip_id))
     else:

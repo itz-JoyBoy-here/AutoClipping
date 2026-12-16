@@ -1,6 +1,7 @@
 """Smart highlight refinement: shortlist by motion/audio, read each candidate's
 transcript locally, let local Ollama score and title it. Falls back to the
 activity score when Ollama is unavailable."""
+import store
 import json, urllib.request
 from highlights import rank
 import excite, learn
@@ -296,7 +297,7 @@ def find(src,duration,count,length,report,language=None,data=None,min_len=None,m
                 from captions_yt import window
                 r={'words':window(words,c['start'],c['end']),'language':'yt'}
                 ext=window(words,c['start'],min(duration,c['end']+8))      # lets the clip finish its last sentence
-            else:r=transcribe(src,c['start'],c['end'],data,lambda m:None,language,'small' if deep else SCOUT_MODEL)
+            else:r=transcribe(src,c['start'],c['end'],store.cache(data),lambda m:None,language,'small' if deep else SCOUT_MODEL)
             text=' '.join(w['text'] for w in r['words'])
             c['transcript']=text;c['language']=r.get('language');c['words']=r['words'];snap(c,c['words'],min_len or length*.5,length,ext,duration)
             text=' '.join(w['text'] for w in c['words']);c['transcript']=text

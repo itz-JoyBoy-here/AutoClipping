@@ -1,4 +1,5 @@
 """Cover image for a finished clip: a sharp frame from the clip with its title on a dark box, as a JPEG you can use as thumbnail."""
+import store
 from pathlib import Path
 import subprocess
 
@@ -46,7 +47,7 @@ def make(data, job, title='', hook='', hook_visible=0.0):
     """Create (or reuse) DATA/<job>.cover.jpg and return its path."""
     data = Path(data)
     clip = data / (job + '.mp4')
-    out = data / (job + '.cover.jpg')
+    out = store.thumbnails(data) / (job + '.cover.jpg')
     if out.exists():
         return out
     if not clip.exists():

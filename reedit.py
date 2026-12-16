@@ -1,4 +1,5 @@
 """Native saved-clip editing. Never download, discover moments or invoke ASR here."""
+import store
 import json
 import math
 import threading
@@ -122,7 +123,7 @@ def latest_file(data, file):
     """If a clip was re-edited, its newer version is the one to work on (stale cards still point at the old file)."""
     seen=set()
     while isinstance(file,str) and file.isalnum() and file not in seen:
-        seen.add(file);path=data/(file+'.json')
+        seen.add(file);path=store.record_path(data,file)
         try:newer=json.loads(path.read_text(encoding='utf-8')).get('superseded_by')
         except (OSError,ValueError):break
         if not newer:break
@@ -134,7 +135,7 @@ def ancestors(data, file):
     out=[];todo=[file]
     while todo:
         cur=todo.pop()
-        for path in data.glob('*.json'):
+        for path in list(store.records(data).glob('*.json'))+list(data.glob('*.json')):
             if path.name.endswith(('.state.json','.words.json','.request.json')):continue
             try:
                 if json.loads(path.read_text(encoding='utf-8')).get('superseded_by')==cur and path.stem not in out:
@@ -145,7 +146,7 @@ def ancestors(data, file):
 def read_record(data, file):
     if not isinstance(file,str) or not file.isalnum():
         raise HTTPException(400,'Choose a saved clip.')
-    path=data/(file+'.json')
+    path=store.record_path(data,file)
     if not path.exists(): raise HTTPException(404,'Saved clip not found.')
     record=json.loads(path.read_text(encoding='utf-8'))
     if record.get('result',{}).get('status')!='done':
@@ -156,7 +157,7 @@ def saved_words(data, file, record):
     settings=record.get('settings',{})
     if isinstance(settings.get('words'),list): return settings['words']
     # Recover old exports' existing SRT instead of silently transcribing again.
-    path=data/(file+'.srt')
+    path=store.subtitle(data,file,'srt')
     if not path.exists():
         if record.get('result',{}).get('caption_words',0):
             raise HTTPException(409,'No saved subtitles for this older clip. Import its SRT or generate subtitles once.')
@@ -177,7 +178,7 @@ def attach(app,data,state,probe,export,save):
     # Legacy batches can be recovered from their persisted job records.
     def group_map():
         mapping={}
-        for path in data.glob('*.state.json'):
+        for path in list(store.records(data).glob('*.state.json'))+list(data.glob('*.state.json')):
             try:
                 record=json.loads(path.read_text(encoding='utf-8'))
                 for clip in record.get('clips',[]):
@@ -195,7 +196,7 @@ def attach(app,data,state,probe,export,save):
     def video_files(anchor,base,groups=None):
         """Every finished, not-superseded clip made from the same video as `anchor`."""
         groups=groups or group_map();meta=metadata(anchor,base,groups);files=[]
-        for path in data.glob('*.json'):
+        for path in list(store.records(data).glob('*.json'))+list(data.glob('*.json')):
             if path.name.endswith(('.state.json','.words.json','.request.json')):continue
             try:
                 record=read_record(data,path.stem)
@@ -217,10 +218,10 @@ def attach(app,data,state,probe,export,save):
     @app.get('/clips/{file}/edit')
     def editor(file:str):
         file=latest_file(data,file);record=read_record(data,file);settings=record['settings'];source=record['source']
-        if not source.isalnum() or not (data/(source+'.mp4')).exists():
+        if not source.isalnum() or not store.source(data,source).exists():
             raise HTTPException(409,'Original source is unavailable. Restore it to edit this clip without downloading again.')
         return {'file':file,'settings':{**settings,'words':saved_words(data,file,record)},
-                'source':{'id':source,**probe(data/(source+'.mp4'))},'origin':(lambda o:{'id':o,**probe(data/(o+'.mp4'))} if o and o.isalnum() and (data/(o+'.mp4')).exists() else None)(settings.get('origin_id')),'video_clips':len(video_files(file,record)),**metadata(file,record)}
+                'source':{'id':source,**probe(store.source(data,source))},'origin':(lambda o:{'id':o,**probe(store.source(data,o))} if o and o.isalnum() and store.source(data,o).exists() else None)(settings.get('origin_id')),'video_clips':len(video_files(file,record)),**metadata(file,record)}
 
     @app.post('/clips/reedit')
     def apply(body:dict):
@@ -256,16 +257,16 @@ def attach(app,data,state,probe,export,save):
             settings['revision_of']=file
             settings.update(metadata(file,record,groups))
             source=record['source']
-            if not source.isalnum() or not (data/(source+'.mp4')).exists():
+            if not source.isalnum() or not store.source(data,source).exists():
                 raise HTTPException(409,'A saved source is missing; no clips were changed.')
             settings['id']=source
             if body.get('segments') is not None:
                 import segments
                 if len(files)!=1:raise HTTPException(400,'Cutting pieces works on one clip at a time. Use "Only this clip".')
                 origin=settings.get('origin_id') or source
-                if not origin.isalnum() or not (data/(origin+'.mp4')).exists():raise HTTPException(409,'The original video is missing, so it cannot be cut again.')
+                if not origin.isalnum() or not store.source(data,origin).exists():raise HTTPException(409,'The original video is missing, so it cannot be cut again.')
                 try:
-                    pieces=segments.validate(body['segments'],probe(data/(origin+'.mp4'))['duration'])
+                    pieces=segments.validate(body['segments'],probe(store.source(data,origin))['duration'])
                     settings['id']=segments.build(data,origin,pieces)
                 except ValueError as error:raise HTTPException(400,str(error))
                 except RuntimeError as error:raise HTTPException(500,str(error))
@@ -350,7 +351,7 @@ def attach(app,data,state,probe,export,save):
                     result=state[child]
                     if result['status']!='done':raise RuntimeError(result.get('error','Export failed'))
                     old['superseded_by']=child
-                    path=data/(file+'.json');temp=path.with_suffix('.json.tmp')
+                    path=store.record_path(data,file);temp=path.with_suffix('.json.tmp')
                     temp.write_text(json.dumps(old,ensure_ascii=False,indent=2),encoding='utf-8');temp.replace(path)
                     clips.append({'file':child,'previous':file,'was':ancestors(data,file),'title':settings.get('title','Edited clip'),'srt':result.get('srt')})
                     save(job,{'clips':clips,'progress':(i+1)/len(prepared),'stage':f'Updated {i+1}/{len(prepared)}'})

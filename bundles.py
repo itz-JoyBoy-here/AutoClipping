@@ -1,4 +1,5 @@
 """Download saved clips, captions and post copy together without reprocessing media."""
+import store
 import json
 import re
 import shutil
@@ -15,9 +16,9 @@ def build_bundle(data, files, folder):
     files=list(dict.fromkeys(latest_file(data,file) for file in files))
     if not files or len(files)>100:raise HTTPException(400,'Choose 1 to 100 finished clips.')
     records=[(file,read_record(data,file)) for file in files]
-    if any(not (data/(file+'.mp4')).exists() for file,_ in records):
+    if any(not store.media(data,file).exists() for file,_ in records):
         raise HTTPException(409,'A selected video is missing. Nothing was reprocessed.')
-    required=sum((data/(file+'.mp4')).stat().st_size for file,_ in records)
+    required=sum(store.media(data,file).stat().st_size for file,_ in records)
     if shutil.disk_usage(folder).free<required+256*1024**2:
         raise HTTPException(507,'Not enough free storage to prepare this download.')
     token=uuid.uuid4().hex;path=folder/(token+'.zip');manifest=[];copy=[]
@@ -29,7 +30,7 @@ def build_bundle(data, files, folder):
                 safe=re.sub(r'[^\w .-]','',title,flags=re.UNICODE).strip(' .')[:70] or 'clip'
                 stem=f'{index:02d}-{safe}'
                 for extension in ('.mp4','.srt','.ass','.vtt'):
-                    source=data/(file+extension)
+                    source=store.media(data,file) if extension=='.mp4' else store.subtitle(data,file,extension[1:])
                     if source.exists() and (extension=='.mp4' or record['result'].get('caption_words',0)):
                         archive.write(source,stem+extension)
                 try:

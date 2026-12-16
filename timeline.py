@@ -1,4 +1,5 @@
 """Reversible cuts and framing. Render a draft from local media without changing inputs."""
+import store
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -147,7 +148,7 @@ def attach(app, data, state, probe):
         url=file["link"];parsed=urlparse(url)
         if parsed.scheme!="https" or parsed.hostname not in ("videos.pexels.com","player.vimeo.com"):
             raise HTTPException(422,"Pexels returned an unsupported media host.")
-        key=uuid.uuid4().hex;target=data/(key+".mp4")
+        key=uuid.uuid4().hex;target=store.sources(data)/(key+".mp4")
         try:
             with requests.get(url,stream=True,timeout=(10,60),allow_redirects=False) as response:
                 if response.status_code!=200:raise ValueError("Footage is unavailable from this CDN.")
@@ -174,7 +175,7 @@ def attach(app, data, state, probe):
         job = uuid.uuid4().hex
         state[job] = {"status":"running","stage":"Preparing timeline"}
         def run():
-            output = data/(job+".mp4")
+            output = store.exports(data)/(job+".mp4")
             try:
                 assemble(data,rows,output,probe,lambda message:state[job].update(stage=message),body.get("music"))
                 meta = probe(output)
@@ -183,7 +184,7 @@ def attach(app, data, state, probe):
                 record = {"source":job,"settings":{"title":str(body.get("title") or "Timeline edit")[:150],
                           "start":0,"end":meta["duration"],"layout":"fill","cam":{"x":0,"y":0,"w":1,"h":1},
                           "game":{"x":0,"y":0,"w":1,"h":1},"words":[]},"segments":rows,"result":result}
-                (data/(job+".json")).write_text(json.dumps(record),encoding="utf-8")
+                (store.records(data)/(job+".json")).write_text(json.dumps(record),encoding="utf-8")
                 state[job] = result
             except Exception as error:
                 output.unlink(missing_ok=True)

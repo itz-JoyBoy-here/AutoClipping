@@ -26,9 +26,10 @@ import brands
 import hooks
 import curation
 import clip_effects
+import store
 import facecam_detect
 ROOT=Path(__file__).resolve().parent
-DATA=Path(os.environ.get('NEONCLIPPING_DATA_DIR',str(ROOT/'data'))).resolve();DATA.mkdir(parents=True,exist_ok=True)
+DATA=Path(os.environ.get('NEONCLIPPING_DATA_DIR',str(ROOT/'data'))).resolve();DATA.mkdir(parents=True,exist_ok=True);store.ensure(DATA);store.migrate(DATA)
 @asynccontextmanager
 async def lifespan(application):
  try:yield
@@ -53,7 +54,7 @@ def native_layouts(top:float=.32,aspect:str='vertical',resolution:int=1080):
 
 @app.post('/upload')
 async def upload(file:UploadFile=File(...)):
- id=uuid.uuid4().hex;p=DATA/(id+'.mp4')
+ id=uuid.uuid4().hex;p=store.sources(DATA)/(id+'.mp4')
  with p.open('wb') as out:
   while b:=await file.read(4*1024*1024):out.write(b)
  try:m=probe(p)
@@ -63,9 +64,9 @@ async def upload(file:UploadFile=File(...)):
 @app.get('/media/{id}')
 def media(id:str):
  if not id.isalnum():raise HTTPException(404)
- p=DATA/(id+'.mp4')
+ p=store.media(DATA,id)
  if not p.exists():raise HTTPException(404)
- return FileResponse(p,media_type='video/mp4')
+ return FileResponse(p,media_type='video/mp4',filename=p.name)
 @app.get('/cover/{id}')
 def cover_image(id:str):
  """JPEG cover (a frame plus the clip title) for a finished clip."""
@@ -85,32 +86,32 @@ def assets(name:str):
 @app.get('/text/{id}/{kind}')
 def text_file(id:str,kind:str):
  if not id.isalnum() or kind not in ('srt','ass','vtt'):raise HTTPException(404)
- p=DATA/(id+'.'+kind)
+ p=store.subtitle(DATA,id,kind)
  if not p.exists():raise HTTPException(404)
  return FileResponse(p,filename='neonclipping-'+id+'.'+kind)
 @app.get('/library')
 def library():
  records=[]
  groups=app.reedit_groups()
- for f in DATA.glob('*.json'):
+ for f in list(store.records(DATA).glob('*.json'))+list(DATA.glob('*.json')):
   if f.name.endswith(('.state.json','.request.json','.words.json')):continue
   try:
    j=json.loads(f.read_text());result=j.get('result',{})
-   if result.get('status')=='done' and not j.get('superseded_by') and (DATA/(f.stem+'.mp4')).exists():
+   if result.get('status')=='done' and not j.get('superseded_by') and store.media(DATA,f.stem).exists():
     st_=j.get('settings',{});sc_=st_.get('viral_score')
     if sc_ is None and isinstance(st_.get('features'),dict):      # older clips: rebuild the score from the saved features
      try:
       import learn;wt_=st_.get('weights_used') if isinstance(st_.get('weights_used'),dict) else learn.DEFAULT
       sc_=min(99,round(100*learn.score(st_['features'],{k:float(wt_.get(k,learn.DEFAULT[k])) for k in learn.FEATURES})))
      except Exception:sc_=None
-    records.append({'score':sc_,'score_parts':st_.get('viral_parts') or {},'id':f.stem,'title':j.get('settings',{}).get('title') or 'NeonClipping clip','created':f.stat().st_mtime,'meta':result.get('meta',{}),'settings':j.get('settings',{}),'srt':bool(result.get('srt')) and (DATA/(f.stem+'.srt')).exists(),**app.reedit_metadata(f.stem,j,groups)})
+    records.append({'score':sc_,'score_parts':st_.get('viral_parts') or {},'id':f.stem,'title':j.get('settings',{}).get('title') or 'NeonClipping clip','created':f.stat().st_mtime,'meta':result.get('meta',{}),'settings':j.get('settings',{}),'srt':bool(result.get('srt')) and store.subtitle(DATA,f.stem,'srt').exists(),**app.reedit_metadata(f.stem,j,groups)})
   except (ValueError,OSError):pass
  return sorted(records,key=lambda j:j['created'],reverse=True)
 
 def source_range(b):
  id=str(b.get('id',''))
- if not id.isalnum() or not (DATA/(id+'.mp4')).exists():raise HTTPException(400,'Wait for source download, or upload a video.')
- src=DATA/(id+'.mp4');m=probe(src)
+ if not id.isalnum() or not store.source(DATA,id).exists():raise HTTPException(400,'Wait for source download, or upload a video.')
+ src=store.source(DATA,id);m=probe(src)
  try:start=float(b.get('start',0));end=float(b.get('end',min(30,m['duration'])))
  except (TypeError,ValueError):raise HTTPException(400,'Invalid time range.')
  if not all(map(math.isfinite,(start,end))) or not 0<=start<end:raise HTTPException(400,'Check start and end times.')
@@ -126,7 +127,7 @@ def caption_job(b:dict):
  if not languages.valid(language):raise HTTPException(400,'Choose Auto, Hinglish or a language from the list.')
  def work():
   try:
-   result=transcribe(src,start,end,DATA,lambda msg:state[job].update(message=msg),language)
+   result=transcribe(src,start,end,store.cache(DATA),lambda msg:state[job].update(message=msg),language)
    state[job]={'status':'done',**result,'source_id':id,'start':start,'end':end}
   except Exception as e:state[job]={'status':'error','error':'Caption generation failed: '+str(e)[-500:]}
  threading.Thread(target=work,daemon=True).start();return {'job':job}
@@ -173,7 +174,7 @@ def start_export(b,job=None):
  except (ValueError,TypeError,OverflowError) as e:raise HTTPException(400,str(e))
  try:plan=styling.plan(b,DATA)
  except ValueError as e:raise HTTPException(400,str(e))
- job=job or uuid.uuid4().hex;out=DATA/(job+'.mp4');state[job]={'status':'running','message':'Preparing export'}
+ job=job or uuid.uuid4().hex;out=store.export_path(DATA,b.get('title') or b.get('hook') or 'clip');state[job]={'status':'running','message':'Preparing export'}
  def work():
   try:
    words=[]
@@ -182,7 +183,7 @@ def start_export(b,job=None):
      for word in b['words']:
       a=float(word['start']);z=float(word['end']);text=str(word['text'])[:100]
       if math.isfinite(a) and math.isfinite(z) and 0<=a<z<=end-start+.1:words.append({'start':a,'end':z,'text':text})
-    else:words=transcribe(src,start,end,DATA,lambda msg:state[job].update(message=msg),b.get('language') or None)['words']
+    else:words=transcribe(src,start,end,store.cache(DATA),lambda msg:state[job].update(message=msg),b.get('language') or None)['words']
    dur=end-start;g2=graph
    placement=text_positions(layout,top,position,width,height);hook_y=placement['hook_y'];caption_pos=placement['caption_y'];hook_text=str(b.get('hook',''))
    fixes=glossary.entries()         # your words list (names, English words said in a Hindi accent): before and after Hinglish
@@ -209,11 +210,11 @@ def start_export(b,job=None):
     original,end_tag=g2.rsplit('[base]',1)
     g2=original+'[effect_input]'+end_tag+';'+clip_effects.progress_filter(width,height,dur,fps)
    visible_words=masked if b.get('captions') else []
-   ass,srt=write_captions(visible_words,style,DATA,job,hook_text,caption_pos,hook_y,width,height,b.get('caption_anim') or 'highlight',b)
+   ass,srt=write_captions(visible_words,style,store.subtitles(DATA),job,hook_text,caption_pos,hook_y,width,height,b.get('caption_anim') or 'highlight',b)
    if visible_words:
-    (DATA/(job+'.vtt')).write_text(subtitles.write_track(subtitles.parse_track((DATA/srt).read_text(encoding='utf-8'),allow_overlap=True),'vtt',allow_overlap=True),encoding='utf-8')
-   if plan:styling.append_ass(DATA/ass,plan,dur)
-   fc=g2+f';[base]ass=filename={ass}[v]'
+    (store.subtitles(DATA)/(job+'.vtt')).write_text(subtitles.write_track(subtitles.parse_track((store.subtitles(DATA)/srt).read_text(encoding='utf-8'),allow_overlap=True),'vtt',allow_overlap=True),encoding='utf-8')
+   if plan:styling.append_ass(store.subtitles(DATA)/ass,plan,dur)
+   fc=g2+f';[base]ass=filename=subtitles/{ass}[v]'
    audio_source='[0:a]'
    has_audio=(plan.has_audio if plan else styling.source_info(src)[1]) if spans or effect_cues else False
    if spans and has_audio:
@@ -248,8 +249,8 @@ def start_export(b,job=None):
      if r.returncode==0:break
     if r.returncode==0:break
    if r.returncode:raise RuntimeError(r.stderr[-900:])
-   finished={'status':'done','file':job,'meta':probe(out),'encoder':encoder[1],'caption_words':len(visible_words),'srt':f'/text/{job}/srt' if visible_words else None}
-   (DATA/(job+'.json')).write_text(json.dumps({'source':id,'settings':{**b,**saved_text,'words':words},'result':finished},indent=2),encoding='utf-8')
+   finished={'status':'done','file':job,'export_name':out.name,'export_path':str(out),'meta':probe(out),'encoder':encoder[1],'caption_words':len(visible_words),'srt':f'/text/{job}/srt' if visible_words else None}
+   (store.records(DATA)/(job+'.json')).write_text(json.dumps({'source':id,'settings':{**b,**saved_text,'words':words},'result':finished},indent=2),encoding='utf-8')
    state[job]=finished
   except Exception as e:
    import friendly;plain,original=friendly.explain(str(e)[-900:]);state[job]={'status':'error','error':plain,'error_detail':original}
@@ -365,7 +366,7 @@ def start_make(b, previous=None):
  from translit import to_hinglish
  top_h=b.get('top');cam=b.get('cam') or {'x':0,'y':0,'w':.25,'h':.3};game=b.get('game') or {'x':.25,'y':0,'w':.75,'h':1}
  job=uuid.uuid4().hex;save(job,{'id':job,'status':'running','stage':'Starting','phase':'source','progress':0,'clips':[],'source':{'url':url,'id':str(b.get('id') or '')}})
- checkpoint_path=DATA/(job+'.resume.json')
+ checkpoint_path=store.records(DATA)/(job+'.resume.json')
  checkpoint=dict(previous or {},request=b)
  def persist():
   staged=checkpoint_path.with_suffix('.tmp')
@@ -386,7 +387,7 @@ def start_make(b, previous=None):
    completed=previous.get('completed',{}) if cached else {}
    if cached:
     fast=cached['fast'];title=cached['title'];video_lang=cached['language']
-    found=cached['found'];engine=cached['engine'];sid=cached['sid'];p=DATA/cached['media']
+    found=cached['found'];engine=cached['engine'];sid=cached['sid'];p=store._find(DATA,cached['media'],('sources','cache','exports'))
     uploader=cached['uploader']
     game_name=cached.get('game_name')
     save(job,{'engine':engine,'stage':'Resuming saved moments','phase':'prepare','candidates':len(found)})
@@ -442,9 +443,9 @@ def start_make(b, previous=None):
     """A tiny 144p copy of just this candidate, only for looking at the action (motion, flashes, light strobes)."""
     from yt_dlp.utils import download_range_func
     name='lr_'+uuid.uuid4().hex
-    with _yt({'format':'worst[ext=mp4]/bv*[height<=240][ext=mp4]/worst','outtmpl':str(DATA/(name+'.%(ext)s')),'merge_output_format':'mp4',
+    with _yt({'format':'worst[ext=mp4]/bv*[height<=240][ext=mp4]/worst','outtmpl':str(store.cache(DATA)/(name+'.%(ext)s')),'merge_output_format':'mp4',
               'download_ranges':download_range_func(None,[(max(0,c['start']),c['end'])])}) as y:y.download([u])
-    f=next(x for x in DATA.glob(name+'.*') if x.suffix not in ('.part','.ytdl'))
+    f=next(x for x in store.cache(DATA).glob(name+'.*') if x.suffix not in ('.part','.ytdl'))
     return f,0.0
    def choose(pool_clips,locate):
     """Look at the action in the best candidates, re-rank with the learned weights, keep `count`."""
@@ -491,20 +492,20 @@ def start_make(b, previous=None):
      t=d.get('total_bytes') or d.get('total_bytes_estimate')
      if t and d.get('status')=='downloading':save(job,{'stage':f"Downloading audio {d['downloaded_bytes']/1048576:.0f}/{t/1048576:.0f} MB",'progress':.02+.1*d['downloaded_bytes']/t})
     audio=checkpoint.get('audio')
-    if audio and (DATA/audio).is_file():
-     p=DATA/audio
+    if audio and store._find(DATA,audio,('cache',)).is_file():
+     p=store._find(DATA,audio,('cache',))
     else:
      last_error=None
      for audio_format in ('ba[ext=m4a]/ba/worst','ba/b','worst'):
-      for leftover in DATA.glob(job+'.audio.*'):leftover.unlink(missing_ok=True)       # an empty or partial file from the last try
+      for leftover in store.cache(DATA).glob(job+'.audio.*'):leftover.unlink(missing_ok=True)       # an empty or partial file from the last try
       try:
-       with _yt({'format':audio_format,'outtmpl':str(DATA/(job+'.audio.%(ext)s')),'progress_hooks':[hook]}) as y:y.download([url])
-       got=[f for f in DATA.glob(job+'.audio.*') if f.suffix not in ('.part','.ytdl') and f.stat().st_size>1024]
+       with _yt({'format':audio_format,'outtmpl':str(store.cache(DATA)/(job+'.audio.%(ext)s')),'progress_hooks':[hook]}) as y:y.download([url])
+       got=[f for f in store.cache(DATA).glob(job+'.audio.*') if f.suffix not in ('.part','.ytdl') and f.stat().st_size>1024]
        if got:last_error=None;break
        last_error=RuntimeError('The downloaded audio file is empty.')
       except Exception as e:last_error=e
      if last_error:raise last_error
-     p=next(f for f in DATA.glob(job+'.audio.*') if f.suffix not in ('.part','.ytdl'))
+     p=next(f for f in store.cache(DATA).glob(job+'.audio.*') if f.suffix not in ('.part','.ytdl'))
      checkpoint['audio']=p.name
      persist()
     duration=_dur(p);sid=job
@@ -583,7 +584,7 @@ def start_make(b, previous=None):
    persist()
    def finished(index):
     item=completed.get(str(index))
-    return item and (DATA/(item['file']+'.mp4')).is_file() and (DATA/(item['file']+'.json')).is_file()
+    return item and store.media(DATA,item['file']).is_file() and store.record_path(DATA,item['file']).is_file()
    if fast:
     from concurrent.futures import ThreadPoolExecutor
     from yt_dlp.utils import download_range_func
@@ -591,7 +592,7 @@ def start_make(b, previous=None):
      name=uuid.uuid4().hex
      for attempt in range(3):     # an FFmpeg crash on one section (seen on some FFmpeg 9.1 builds) must not lose the whole video
       try:
-       with _yt({'format':(source_format(src_h) if attempt<2 else 'b[height<=720][ext=mp4]/b[height<=720]/b'),'merge_output_format':'mp4','outtmpl':str(DATA/(name+'.%(ext)s')),
+       with _yt({'format':(source_format(src_h) if attempt<2 else 'b[height<=720][ext=mp4]/b[height<=720]/b'),'merge_output_format':'mp4','outtmpl':str(store.sources(DATA)/(name+'.%(ext)s')),
                  'download_ranges':download_range_func(None,[edit_section(c['start'],c['end'])])}) as y:y.download([url])
        return name
       except Exception:
@@ -612,12 +613,12 @@ def start_make(b, previous=None):
        c['hook']=smart._heading(model,c['transcript'])
      except Exception:pass
     if sections:
-     sid2=sections[i].result();real=section_start(p,DATA/(sid2+'.mp4'),edit_section(c['start'],c['end'])[0]);start=max(0,c['start']-real);end=min(_dur(DATA/(sid2+'.mp4')),start+c['end']-c['start']);words=c.get('words')
+     sid2=sections[i].result();real=section_start(p,store.source(DATA,sid2),edit_section(c['start'],c['end'])[0]);start=max(0,c['start']-real);end=min(_dur(store.source(DATA,sid2)),start+c['end']-c['start']);words=c.get('words')
     else:sid2=sid;real=0;start=c['start'];end=c['end'];words=c.get('words')
     if not moments and words:
      from scene_edges import align
      from reedit import trim_words
-     aligned_start,aligned_end=align(DATA/(sid2+'.mp4'),start,end,words,min_len)
+     aligned_start,aligned_end=align(store.source(DATA,sid2),start,end,words,min_len)
      if aligned_start>start+.075 or aligned_end<end-.075:
       c['words']=trim_words(words,aligned_start-start,aligned_end-aligned_start)
       start,end=aligned_start,aligned_end
@@ -625,19 +626,19 @@ def start_make(b, previous=None):
       c['reason']=c.get('reason','')+' · aligned with scene cut'
     if flags['skip_frozen']:      # 1E: ad break, BRB slate or frozen screen: not worth a clip
      import frozen
-     still,share=frozen.is_frozen(DATA/(sid2+'.mp4'),start,end-start)
+     still,share=frozen.is_frozen(store.source(DATA,sid2),start,end-start)
      if still:
       dropped_frozen.append({'start':c['start'],'end':c['end'],'title':c.get('title') or 'Skipped moment','frozen_share':round(share,2)});save(job,{'dropped_frozen':dropped_frozen,'stage':f'Skipped clip {i+1}: the picture is frozen (ad, BRB or loading screen)'})
       continue
     if not cam_checked:
      cam_checked=True
      try:
-      fc=facecam_detect.detect(DATA/(sid2+'.mp4'))
+      fc=facecam_detect.detect(store.source(DATA,sid2))
       info={k:fc.get(k) for k in ('found','confidence','method','cam','reason')}
       if face_model and flags['facecam_check'] and fc.get('found'):
        try:
         save(job,{'stage':'Checking the facecam in one frame locally'})
-        check=vision.inspect_facecam(DATA/(sid2+'.mp4'),start+(end-start)*.45,fc['cam'],face_model)
+        check=vision.inspect_facecam(store.source(DATA,sid2),start+(end-start)*.45,fc['cam'],face_model)
         info['vision']=check['facecam']
         if check['facecam']=='no' and (fc.get('confidence') or 0)<.7:
          fc['found']=info['found']=False
@@ -654,7 +655,7 @@ def start_make(b, previous=None):
     if react and face_model and layouts.needs_cam(layout_use):
      try:
       save(job,{'stage':f'Checking facecam reaction {i+1}/{len(found)} locally'})
-      reaction=vision.inspect_facecam(DATA/(sid2+'.mp4'),start+(end-start)*.45,cam_use,face_model,True)['reaction']
+      reaction=vision.inspect_facecam(store.source(DATA,sid2),start+(end-start)*.45,cam_use,face_model,True)['reaction']
       if reaction in ('laugh','surprise'):
        c['reason']=c.get('reason','')+' · visible '+reaction
        c['score']=min(99,c['score']+4)
@@ -686,7 +687,7 @@ def start_make(b, previous=None):
     if acc!='fast' or not c.get('words'):
      # local speech model: only when you ask for Accurate / Best, or the video has no YouTube captions (local files, Twitch)
      save(job,{'stage':f'Accurate captions {i+1}/{len(found)}'})
-     body['words']=transcribe(DATA/(sid2+'.mp4'),start,end,DATA,(lambda m,i=i:save(job,{'stage':f'Accurate captions {i+1}/{len(found)} · {m}'})),lang,(large_v3() if acc=='best' else None))['words']
+     body['words']=transcribe(store.source(DATA,sid2),start,end,store.cache(DATA),(lambda m,i=i:save(job,{'stage':f'Accurate captions {i+1}/{len(found)} · {m}'})),lang,(large_v3() if acc=='best' else None))['words']
     else:
      ws=c['words']       # YouTube's own captions: better than a local model on game audio, and no waiting
      if lang=='hinglish':
@@ -704,9 +705,9 @@ def start_make(b, previous=None):
     ej=render_ids.get(str(i))
     if not ej:
      ej=uuid.uuid4().hex;render_ids[str(i)]=ej;persist()
-    output_record=DATA/(ej+'.json')
+    output_record=store.record_path(DATA,ej)
     r=None
-    if output_record.is_file() and (DATA/(ej+'.mp4')).is_file():
+    if output_record.is_file() and store.media(DATA,ej).is_file():
      saved=json.loads(output_record.read_text(encoding='utf-8'))
      if saved.get('result',{}).get('status')=='done':r=saved['result']
     if r is None:
@@ -745,7 +746,7 @@ def live_render(sess,start,dur,why,chat_feature):
  """Cut the backdated window out of the growing recording, caption it, write a hook, export with the user's layout."""
  import learn,excite
  from translit import to_hinglish
- o=sess.opts;name=uuid.uuid4().hex;out=DATA/(name+'.mp4');T={};_t=time.time()
+ o=sess.opts;name=uuid.uuid4().hex;out=store.sources(DATA)/(name+'.mp4');T={};_t=time.time()
  def lap(k):
   nonlocal _t;T[k]=round(time.time()-_t,1);_t=time.time()
  for enc in encoders.h264(cq=21,x264_preset='veryfast',nv_preset='p4'):
@@ -755,7 +756,7 @@ def live_render(sess,start,dur,why,chat_feature):
  real=_dur(out);lap('cut')
  lang=o.get('language') or None;want_caps=o.get('captions',True) is not False
  if want_caps:
-  res=transcribe(out,0,real,DATA,lambda m:None,('hinglish' if lang=='hinglish' else lang),'base')
+  res=transcribe(out,0,real,store.cache(DATA),lambda m:None,('hinglish' if lang=='hinglish' else lang),'base')
   words=res['words']
   if res.get('language')=='hi' and lang in (None,'hinglish'):
    words=[dict(w,text=to_hinglish(w['text'])) for w in words]
@@ -880,7 +881,7 @@ def feedback(b:dict):
  try:rating=int(b.get('rating',0))
  except (TypeError,ValueError):rating=0
  if not file.isalnum() or not 1<=rating<=5:raise HTTPException(400,'Choose 1 to 5 stars for a finished clip.')
- f=DATA/(file+'.json')
+ f=store.record_path(DATA,file)
  if not f.exists():raise HTTPException(404,'Clip not found.')
  m=json.loads(f.read_text(encoding='utf-8')).get('settings',{})
  if not m.get('features'):raise HTTPException(400,'This clip has no scoring data (made before ratings existed).')
@@ -922,16 +923,16 @@ def resume_make(job:str):
   record=state.get(job,{})
   while record.get('resumed_as') and record['resumed_as'] in state:
    next_job=record['resumed_as']
-   if state[next_job].get('status')!='error' or not (DATA/(next_job+'.resume.json')).is_file():break
+   if state[next_job].get('status')!='error' or not (store.records(DATA)/(next_job+'.resume.json')).is_file():break
    job=next_job;record=state[job]
   successor=record.get('resumed_as')
   if successor and state.get(successor,{}).get('status') in ('running','done'):
    return {'job':successor}
-  path=DATA/(job+'.resume.json') if len(job)==32 and job.isalnum() else None
+  path=(store.records(DATA)/(job+'.resume.json')) if len(job)==32 and job.isalnum() else None
   if record.get('status')!='error' or not path or not path.is_file():
    raise HTTPException(409,'No interrupted analysis checkpoint is available.')
   previous=json.loads(path.read_text(encoding='utf-8'))
-  if previous.get('plan') and not (DATA/previous['plan']['media']).is_file():
+  if previous.get('plan') and not store._find(DATA,previous['plan']['media'],('sources','cache','exports')).is_file():
    raise HTTPException(409,'The cached source is missing. Start a new batch.')
   started=start_make(previous['request'],previous)
   app.neon['save'](job,{'resumed_as':started['job']})
@@ -940,7 +941,7 @@ def resume_make(job:str):
 @app.get('/make/{job}')
 def make_status(job:str):
  if job not in state:raise HTTPException(404,'Job unavailable after restart. Please retry.')
- return {**report.note_job_error(state[job]),'can_resume':state[job].get('status')=='error' and (DATA/(job+'.resume.json')).is_file()}
+ return {**report.note_job_error(state[job]),'can_resume':state[job].get('status')=='error' and (store.records(DATA)/(job+'.resume.json')).is_file()}
 @app.get('/status/{id}')
 def status(id:str):return report.note_job_error(state.get(id,{'status':'error','error':'Server restarted. Paste the link again to retry.'}))
 

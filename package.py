@@ -9,6 +9,7 @@ the model why this clip matters, so it picks the right angle among the
 clip's own lines. Every word of the title, hook and description must
 come from the clip's own transcript: the viewer watches THIS clip, so
 the title must be what THIS clip delivers. A title naming something
+import store
 from another part of the video is dropped, however high its CTR score.
 
 Backend order: (1) Muse cloud through llm.py when it is configured (Meta
@@ -509,7 +510,7 @@ def package_text(package):
 
 def save_package(data_dir, clip_id, package):
     """Write ``<clip_id>.package.json`` next to the clip record."""
-    path = Path(data_dir) / (str(clip_id) + '.package.json')
+    path = store.records(data_dir) / (str(clip_id) + '.package.json')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({**package, 'text': package_text(package)},
                                ensure_ascii=False, indent=2), encoding='utf-8')

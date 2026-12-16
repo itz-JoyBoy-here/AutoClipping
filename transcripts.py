@@ -1,4 +1,5 @@
 """Search a source transcript and choose passages without repeating highlight analysis."""
+import store
 import hashlib
 import json
 import math
@@ -39,8 +40,8 @@ def attach(app,data,state,probe,transcribe):
     lock=threading.Lock();active={}
     def source(body):
         name=str(body.get('id',''))
-        if not name.isalnum() or not (data/(name+'.mp4')).exists():raise HTTPException(400,'Load a source video first.')
-        path=data/(name+'.mp4');duration=float(probe(path)['duration']);language=body.get('language') or None
+        if not name.isalnum() or not store.source(data,name).exists():raise HTTPException(400,'Load a source video first.')
+        path=store.source(data,name);duration=float(probe(path)['duration']);language=body.get('language') or None
         if language not in (None,'hi','hinglish','en'):raise HTTPException(400,'Choose a supported transcript language.')
         st=path.stat();key=hashlib.sha256(f'{name}:{st.st_size}:{st.st_mtime_ns}:{language}'.encode()).hexdigest()
         return name,path,duration,language,key
@@ -51,7 +52,7 @@ def attach(app,data,state,probe,transcribe):
         p=folder/(key+'.json')
         if not p.exists():raise HTTPException(404,'Load or generate the source transcript first.')
         record=json.loads(p.read_text(encoding='utf-8'))
-        src=data/(record['source_id']+'.mp4')
+        src=store.source(data,record['source_id'])
         if not src.exists():raise HTTPException(409,'The original source was removed.')
         st=src.stat();current=hashlib.sha256(f"{record['source_id']}:{st.st_size}:{st.st_mtime_ns}:{record.get('language')}".encode()).hexdigest()
         if current!=key:raise HTTPException(409,'The source was replaced. Load its new transcript.')
@@ -80,7 +81,7 @@ def attach(app,data,state,probe,transcribe):
         def work():
             try:
                 words=None;origin='Local speech recognition'
-                request=data/(name+'.request.json')
+                request=store._find(data,name+'.request.json',('records',))
                 if request.exists():
                     try:
                         from standalone import allowed
@@ -98,7 +99,7 @@ def attach(app,data,state,probe,transcribe):
                                 words=[word for word in words if word['text'].strip()]
                             if words:origin='YouTube source captions'
                     except Exception:words=None
-                if words is None:words=transcribe(path,0,duration,data,lambda message:state[job].update(message=message),language)['words']
+                if words is None:words=transcribe(path,0,duration,store.cache(data),lambda message:state[job].update(message=message),language)['words']
                 record={'key':key,'source_id':name,'duration':duration,'language':language,'words':words,'origin':origin}
                 with lock:write(key,record)
                 state[job]={'status':'done','transcript':record}

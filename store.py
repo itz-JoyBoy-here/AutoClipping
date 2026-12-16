@@ -1,0 +1,163 @@
+"""Professional on-disk layout for everything AutoClipping saves.
+
+data/
+  sources/       downloaded / uploaded / section source videos (input)
+  exports/       finished ready-to-post clips (output), named by title,
+                 re-exports get -1, -2, ... suffixes
+  subtitles/     .srt / .vtt / .ass for exported clips
+  thumbnails/    cover images and preview frames
+  records/       clip/job JSON records (settings, results, resume state)
+  cache/         transcription cache and temporary audio
+  preferences/   caption profiles etc. (unchanged)
+
+Old flat files directly in data/ are still found by the resolvers, and
+migrate() moves them into the folders once at startup (never overwriting).
+"""
+import json
+import re
+import shutil
+from pathlib import Path
+
+FOLDERS = ("sources", "exports", "subtitles", "thumbnails", "records", "cache")
+
+
+def ensure(data):
+    data = Path(data)
+    for name in FOLDERS:
+        (data / name).mkdir(parents=True, exist_ok=True)
+    return data
+
+
+def folder(data, name):
+    path = Path(data) / name
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def sources(data):
+    return folder(data, "sources")
+
+
+def exports(data):
+    return folder(data, "exports")
+
+
+def subtitles(data):
+    return folder(data, "subtitles")
+
+
+def thumbnails(data):
+    return folder(data, "thumbnails")
+
+
+def records(data):
+    return folder(data, "records")
+
+
+def cache(data):
+    return folder(data, "cache")
+
+
+def _find(data, filename, folders):
+    data = Path(data)
+    for name in folders:
+        candidate = data / name / filename
+        if candidate.exists():
+            return candidate
+    legacy = data / filename
+    return legacy  # may not exist; callers check .exists() as before
+
+
+def media(data, file_id):
+    """Path of a video by id: exported clip first, then source, then legacy flat."""
+    data = Path(data)
+    record = record_path(data, file_id)
+    if record.exists():
+        try:
+            name = json.loads(record.read_text(encoding="utf-8")).get("result", {}).get("export_name")
+        except (ValueError, OSError):
+            name = None
+        if name:
+            candidate = data / "exports" / name
+            if candidate.exists():
+                return candidate
+    return _find(data, file_id + ".mp4", ("exports", "sources"))
+
+
+def source(data, file_id):
+    return _find(data, file_id + ".mp4", ("sources", "exports"))
+
+
+def record_path(data, file_id):
+    return _find(data, file_id + ".json", ("records",))
+
+
+def subtitle(data, file_id, kind):
+    return _find(data, file_id + "." + kind, ("subtitles",))
+
+
+def slug(title, fallback="clip"):
+    text = re.sub(r"[^A-Za-z0-9]+", "-", str(title or "")).strip("-").lower()
+    return (text[:60].strip("-") or fallback)
+
+
+def export_path(data, title):
+    """Next free ready-to-post filename for a title: name.mp4, name-1.mp4, name-2.mp4..."""
+    folder_path = exports(data)
+    base = slug(title)
+    candidate = folder_path / (base + ".mp4")
+    version = 1
+    while candidate.exists():
+        candidate = folder_path / ("%s-%d.mp4" % (base, version))
+        version += 1
+    return candidate
+
+
+_HEX = re.compile(r"^[0-9a-f]{16,}$")
+
+
+def _destination(data, path):
+    name = path.name
+    stem = path.stem
+    suffix = path.suffix.lower()
+    if suffix in (".srt", ".vtt", ".ass"):
+        return "subtitles"
+    if name.endswith(".cover.jpg") or name.endswith("-preview"):
+        return "thumbnails"
+    if ".audio." in name or suffix in (".part", ".ytdl"):
+        return "cache"
+    if suffix == ".json" and (_HEX.match(stem) or name.endswith((".state.json", ".request.json", ".resume.json", ".words.json"))):
+        return "records"
+    if suffix == ".mp4":
+        record = Path(data) / "records" / (stem + ".json")
+        legacy_record = Path(data) / (stem + ".json")
+        for candidate in (record, legacy_record):
+            if candidate.exists():
+                try:
+                    if json.loads(candidate.read_text(encoding="utf-8")).get("result", {}).get("status") == "done":
+                        return "exports"
+                except (ValueError, OSError):
+                    pass
+        return "sources"
+    return None
+
+
+def migrate(data):
+    """Move legacy flat files in data/ into the typed folders. Never overwrites."""
+    data = ensure(data)
+    moved = 0
+    for path in sorted(data.iterdir()):
+        if path.name in FOLDERS or path.name == "preferences":
+            continue
+        target_folder = _destination(data, path)
+        if not target_folder:
+            continue
+        destination = data / target_folder / path.name
+        if destination.exists():
+            continue
+        try:
+            shutil.move(str(path), str(destination))
+            moved += 1
+        except OSError:
+            continue
+    return moved

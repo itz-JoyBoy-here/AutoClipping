@@ -1,3 +1,4 @@
+import store
 from pathlib import Path
 from urllib.parse import urlparse
 import json
@@ -64,9 +65,9 @@ def attach(app,DATA,state,probe):
         with lock:
             record={**state.get(job,{}),**record}
             state[job]=record
-            temp=DATA/(job+'.state.tmp');temp.write_text(json.dumps(record),encoding='utf-8');temp.replace(DATA/(job+'.state.json'))
+            temp=store.records(DATA)/(job+'.state.tmp');temp.write_text(json.dumps(record),encoding='utf-8');temp.replace(store.records(DATA)/(job+'.state.json'))
     # Completed work survives a restart; active work reports interruption.
-    for f in DATA.glob('*.state.json'):
+    for f in list(store.records(DATA).glob('*.state.json'))+list(DATA.glob('*.state.json')):
         try:
             record=json.loads(f.read_text(encoding='utf-8'));job=f.name.split('.')[0]
             if record.get('status') in ('running','queued'):
@@ -75,17 +76,17 @@ def attach(app,DATA,state,probe):
         except (ValueError,OSError):pass
     def source_path(id):
         if not id or not id.isalnum():raise HTTPException(400,'Upload or import a video first.')
-        p=DATA/(id+'.mp4')
+        p=store.source(DATA,id)
         if not p.exists():raise HTTPException(404,'Source video is unavailable.')
         return p
     def download(url,job,height=DEFAULT_SOURCE_HEIGHT,window=None):
         height=source_height(height)
         # Reuse only this app's own import cache, and only if it was fetched at this quality or better (old caches were 720p).
-        for f in DATA.glob('*.request.json'):
+        for f in list(store.records(DATA).glob('*.request.json'))+list(DATA.glob('*.request.json')):
             try:
                 rec=json.loads(f.read_text())
                 if rec.get('url')==url and rec.get('height',720)>=height and rec.get('window')==(list(window) if window else None):
-                    cached=DATA/(f.name.split('.')[0]+'.mp4')
+                    cached=store.source(DATA,f.name.split('.')[0])
                     if cached.exists():probe(cached);return cached.stem,cached
             except (OSError,ValueError,subprocess.SubprocessError):pass
         if not window:
@@ -100,8 +101,8 @@ def attach(app,DATA,state,probe):
                 with ytdl.YDL({'quiet':True,'no_warnings':True,'skip_download':True,'socket_timeout':12,'retries':1,'noplaylist':True}) as y:info=y.extract_info(url,download=False)
                 if prefer_whole_download(info.get('duration'),window):ranged=None      # fast whole download, cut afterwards
             except Exception:pass
-        directory=DATA/job;directory.mkdir(exist_ok=True)
-        target=DATA/(job+'.mp4')
+        directory=store.cache(DATA)/job;directory.mkdir(parents=True,exist_ok=True)
+        target=store.sources(DATA)/(job+'.mp4')
         def progress(event):
             if event.get('status')=='downloading':
                 got=event.get('downloaded_bytes',0);total=event.get('total_bytes') or event.get('total_bytes_estimate') or 0
@@ -156,13 +157,13 @@ def attach(app,DATA,state,probe):
                 result=subprocess.run(['ffmpeg','-y','-v','error','-i',str(src),'-c:v','libx264','-preset','fast','-crf','22','-c:a','aac','-movflags','+faststart',str(target)],capture_output=True,text=True,timeout=3600)
                 if result.returncode:raise RuntimeError(result.stderr[-500:])
         if window and not ranged:
-            full=DATA/(job+'.full.mp4');target.replace(full)
+            full=store.sources(DATA)/(job+'.full.mp4');target.replace(full)
             state.get(job,{}).update(stage='Cutting your part…',message='Cutting your part…')
             cut=subprocess.run(['ffmpeg','-y','-v','error','-ss',str(window[0]),'-t',str(window[1]-window[0]),'-i',str(full),'-c','copy','-avoid_negative_ts','make_zero','-movflags','+faststart',str(target)],capture_output=True,text=True,timeout=3600)
             full.unlink(missing_ok=True)
             if cut.returncode:raise RuntimeError(cut.stderr[-500:])
         probe(target)
-        (DATA/(job+'.request.json')).write_text(json.dumps({'url':url,'height':height,'window':list(window) if window else None}),encoding='utf-8')
+        (store.records(DATA)/(job+'.request.json')).write_text(json.dumps({'url':url,'height':height,'window':list(window) if window else None}),encoding='utf-8')
         return job,target
 
     def new_source(body):
@@ -207,7 +208,7 @@ def attach(app,DATA,state,probe):
     @app.get('/preview/{job}/{index}')
     def preview_file(job:str,index:int):
         if not job.isalnum() or not 0<=index<4:raise HTTPException(404)
-        p=DATA/(job+'-preview')/(str(index)+'.jpg')
+        p=store.thumbnails(DATA)/(job+'-preview')/(str(index)+'.jpg')
         if not p.exists():raise HTTPException(404)
         return FileResponse(p,media_type='image/jpeg')
 

@@ -1,4 +1,5 @@
 """Optional direct publishing. Tokens stay in the process environment."""
+import store
 import json
 import math
 from contextlib import contextmanager
@@ -207,7 +208,7 @@ def attach(app,data,state,probe):
             acct=account(platform)
             if body.get("account")!=acct["id"] or body.get("privacy") not in acct["privacy"]:raise ValueError("Review the destination account and visibility.")
             clip=body["clip"]; path=media_path(data,clip)
-            record=json.loads((data/(clip+".json")).read_text(encoding="utf-8"))
+            record=json.loads(store.record_path(data,clip).read_text(encoding="utf-8"))
             if record.get("result",{}).get("status")!="done":raise ValueError("Select a finished library export.")
             if platform=="tiktok" and probe(path)["duration"]>acct["max_duration"]:raise ValueError("Clip exceeds this account's TikTok duration limit.")
             title=str(body.get("title","")).strip()
@@ -289,7 +290,7 @@ def duration_preferences(data):
             settings=json.loads(row["payload"]);m=json.loads(row["metrics"])
             if m.get("views",0)<100:continue
             try:
-                record=json.loads((data/(settings["clip"]+".json")).read_text(encoding="utf-8"))
+                record=json.loads(store.record_path(data,settings["clip"]).read_text(encoding="utf-8"))
                 bucket=int(record["result"]["meta"]["duration"]//15)
             except (OSError,KeyError,ValueError):continue
             by_platform.setdefault((settings["platform"],settings["account"]),[]).append((bucket,(m.get("likes",0)+m.get("comments",0))/m["views"]))
