@@ -104,6 +104,16 @@
     $('library-view').after(sec);
     $('ed-tabs').innerHTML = [['captions', 'Captions'], ['framing', 'Framing'], ['audio', 'Audio'], ['effects', 'Effects']].map(([k, n]) => '<button type="button" data-tab="' + k + '">' + n + '</button>').join('');
     $('ed-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; drawPane(); paint(); } };
+    $('ed-rename').onclick = async () => {
+      const title = $('ed-title').value.trim();
+      if (!file || !title) { note('Type a title first.'); return; }
+      try {
+        const r = await req('/clips/' + file + '/rename', { title });
+        note('Renamed to “' + r.title + '” — My clips and folders updated' + (r.export_name ? ' (' + r.export_name + ')' : '') + '.');
+        loadList().then(() => { const cur = clips.find(c => c.id === file); const label = $('ed-current'); if (label && cur) label.textContent = 'Now editing: ' + cur.title; });
+        if (window.refreshLibrary) window.refreshLibrary();
+      } catch (e) { note(e.message); }
+    };
     $('ed-sort').onclick = () => { sortBest = !sortBest; $('ed-sort').textContent = 'Sort: ' + (sortBest ? 'best first' : 'newest'); loadList(); };
     $('ed-undo').onclick = () => jump(undo, redo); $('ed-redo').onclick = () => jump(redo, undo);
     $('ed-reset').onclick = () => commit(() => { st = JSON.parse(original); });
@@ -184,7 +194,7 @@
     $('ed-count').textContent = info.video_clips > 1 ? '(' + info.video_clips + ')' : '';
     note(''); loadList().then(() => {
       const cur = clips.find(c => c.id === file);
-      const label = $('ed-current'); if (label) label.textContent = cur ? 'Now editing: ' + cur.title : '';
+      const label = $('ed-current'); if (label) label.textContent = cur ? 'Now editing: ' + cur.title : ''; const ti = $('ed-title'); if (ti && cur) ti.value = cur.title;
       const entry = document.querySelector('#ed-list [data-clip="' + file + '"]');
       if (entry) entry.scrollIntoView({ block: 'center' });
     });

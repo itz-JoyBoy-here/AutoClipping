@@ -121,3 +121,27 @@ class LegacyFolderTests(unittest.TestCase):
             self.assertTrue((data / 'exports' / today / 'b.zip').exists())
             self.assertFalse((data / 'editor-exports').exists())
             self.assertTrue((data / 'thumbnails' / today / ('c' * 32 + '_preview') / '0.jpg').exists())
+
+
+class RenameClipTests(unittest.TestCase):
+    def test_rename_updates_title_and_files_everywhere(self):
+        import json as _json
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            exp = store.exports(data) / "gta_6_player_discovers_a_scam.mp4"
+            exp.write_bytes(b"v")
+            sub = store.subtitles(data) / "gta_6_player_discovers_a_scam.srt"
+            sub.write_text("x")
+            cover = store.folder(data, "thumbnails") / "gta_6_player_discovers_a_scam_cover.jpg"
+            cover.write_bytes(b"j")
+            rec = store.records(data) / "abc123.json"
+            rec.write_text(_json.dumps({"settings": {"title": "GTA 6 player discovers a scam"},
+                                         "result": {"status": "done", "export_name": exp.name}}))
+            out = store.rename_clip(data, "abc123", "Lucia mom discovers a scam")
+            self.assertEqual(out["export_name"], "lucia_mom_discovers_a_scam.mp4")
+            self.assertTrue((exp.parent / "lucia_mom_discovers_a_scam.mp4").exists())
+            self.assertTrue((sub.parent / "lucia_mom_discovers_a_scam.srt").exists())
+            self.assertTrue((cover.parent / "lucia_mom_discovers_a_scam_cover.jpg").exists())
+            payload = _json.loads(rec.read_text())
+            self.assertEqual(payload["settings"]["title"], "Lucia mom discovers a scam")
+            self.assertEqual(store.media(data, "abc123").name, "lucia_mom_discovers_a_scam.mp4")

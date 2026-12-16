@@ -446,3 +446,53 @@ def rename_sidecars(data):
                 except OSError:
                     pass
     return renamed
+
+
+def rename_clip(data, file_id, title):
+    """Rename a clip everywhere: record title, export file, subtitles, cover.
+    Files keep their date folders; only the title part of the name changes."""
+    data = Path(data)
+    title = str(title or "").strip()[:120]
+    if not title:
+        raise ValueError("Title cannot be empty.")
+    record = record_path(data, file_id)
+    if not record.exists():
+        raise FileNotFoundError("Clip not found.")
+    payload = json.loads(record.read_text(encoding="utf-8"))
+    settings = payload.setdefault("settings", {})
+    result = payload.setdefault("result", {})
+    old_name = result.get("export_name")
+    old_stem = Path(old_name).stem if old_name else file_id
+    new_stem = slug(title)
+    moved = []
+    export_file = media(data, file_id)
+    if export_file.exists() and export_file.stem != new_stem:
+        taken = {f.name for f in (data / "exports").rglob("*.mp4")}
+        candidate = export_file.with_name(new_stem + export_file.suffix)
+        version = 1
+        while candidate.name in taken and candidate != export_file:
+            candidate = export_file.with_name("%s_%d%s" % (new_stem, version, export_file.suffix))
+            version += 1
+        export_file.rename(candidate)
+        moved.append(candidate.name)
+        result["export_name"] = candidate.name
+        result["export_path"] = str(candidate)
+        new_stem = candidate.stem
+    for kind in ("srt", "vtt", "ass"):
+        sub = subtitle(data, file_id, kind)
+        if sub.exists() and sub.stem != new_stem:
+            target = sub.with_name(new_stem + "." + kind)
+            if not target.exists():
+                sub.rename(target)
+                moved.append(target.name)
+    for cover_name in (old_stem + "_cover.jpg", old_stem + ".cover.jpg", file_id + "_cover.jpg"):
+        cover = _find(data, cover_name, ("thumbnails",))
+        if cover.exists():
+            target = cover.with_name(new_stem + "_cover.jpg")
+            if target != cover and not target.exists():
+                cover.rename(target)
+                moved.append(target.name)
+            break
+    settings["title"] = title
+    record.write_text(json.dumps(payload), encoding="utf-8")
+    return {"title": title, "export_name": result.get("export_name"), "moved": moved}

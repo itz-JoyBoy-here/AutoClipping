@@ -90,6 +90,12 @@ def text_file(id:str,kind:str):
  p=store.subtitle(DATA,id,kind)
  if not p.exists():raise HTTPException(404)
  return FileResponse(p,filename='neonclipping-'+id+'.'+kind)
+@app.post('/clips/{id}/rename')
+def rename_clip(id:str,b:dict):
+ if not id.isalnum():raise HTTPException(400,'Invalid clip.')
+ try:return store.rename_clip(DATA,id,str(b.get('title') or ''))
+ except ValueError as e:raise HTTPException(400,str(e))
+ except FileNotFoundError:raise HTTPException(404,'Clip not found.')
 @app.get('/library')
 def library():
  records=[]
