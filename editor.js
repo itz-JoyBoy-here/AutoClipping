@@ -86,7 +86,7 @@
   function build() {
     const sec = document.createElement('section');
     sec.id = 'clip-editor-view'; sec.hidden = true;
-    sec.innerHTML = '<section class="library-heading"><h2>Clip editor</h2><span class="ed-current" id="ed-current"></span><span class="ed-rename"><input id="ed-title" maxlength="120" placeholder="Clip title" aria-label="Clip title"><button type="button" class="mini-btn" id="ed-rename">Rename everywhere</button></span><span class="ed-note" id="ed-note" role="status"></span></section>' +
+    sec.innerHTML = '<section class="library-heading"><h2>Clip editor</h2><span class="ed-current" id="ed-current"></span><span class="ed-rename"><input id="ed-title" maxlength="120" placeholder="Clip title" aria-label="Clip title"><button type="button" class="mini-btn" id="ed-rename">Rename everywhere</button></span><label class="ready-toggle" id="ed-ready-wrap" title="Mark ready to post (moves the file to ready_to_post folder)"><input type="checkbox" id="ed-ready"><span id="ed-ready-txt">Ready</span></label><span class="ed-note" id="ed-note" role="status"></span></section>' +
       '<div class="ed-grid"><aside class="ed-list panel"><button type="button" class="mini-btn" id="ed-sort">Sort: newest</button><div id="ed-list"></div></aside>' +
       '<div class="ed-center panel"><div class="ed-stage" id="ed-stage"><canvas id="ed-canvas" width="540" height="960"></canvas><div class="ed-safe" id="ed-safe" hidden></div><div class="ed-hook" id="ed-hook"></div><div class="ed-cap" id="ed-cap" title="Drag up or down to move the captions"></div></div>' +
       '<div class="ed-bar"><button class="mini-btn primary" id="ed-play" aria-label="Play or pause">▶</button><span id="ed-clock" class="muted">0:00.0 / 0:00.0</span><button class="mini-btn" id="ed-undo" disabled>↶</button><button class="mini-btn" id="ed-redo" disabled>↷</button>' +
@@ -104,6 +104,19 @@
     $('library-view').after(sec);
     $('ed-tabs').innerHTML = [['captions', 'Captions'], ['framing', 'Framing'], ['audio', 'Audio'], ['effects', 'Effects']].map(([k, n]) => '<button type="button" data-tab="' + k + '">' + n + '</button>').join('');
     $('ed-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; drawPane(); paint(); } };
+    const readyBox = $('ed-ready');
+    if (readyBox) readyBox.onchange = async () => {
+      if (!file) { readyBox.checked = false; return; }
+      readyBox.disabled = true;
+      try {
+        const r = await req('/clips/' + file + '/ready', { ready: readyBox.checked });
+        $('ed-ready-wrap').classList.toggle('on', r.ready);
+        $('ed-ready-txt').textContent = r.ready ? 'Ready ✓' : 'Ready';
+        note(r.ready ? 'Moved to ' + r.folder : 'Moved back to ' + r.folder);
+        loadList();
+      } catch (e) { readyBox.checked = !readyBox.checked; note(e.message); }
+      finally { readyBox.disabled = false; }
+    };
     const renameBtn = $('ed-rename');
     if (renameBtn) renameBtn.onclick = async () => {
       const title = ($('ed-title') || {}).value ? $('ed-title').value.trim() : '';
@@ -194,7 +207,7 @@
     $('ed-count').textContent = info.video_clips > 1 ? '(' + info.video_clips + ')' : '';
     note(''); loadList().then(() => {
       const cur = clips.find(c => c.id === file);
-      const label = $('ed-current'); if (label) label.textContent = cur ? 'Now editing: ' + cur.title : ''; const ti = $('ed-title'); if (ti && cur) ti.value = cur.title;
+      const label = $('ed-current'); if (label) label.textContent = cur ? 'Now editing: ' + cur.title : ''; const ti = $('ed-title'); if (ti && cur) ti.value = cur.title; const rb = $('ed-ready'); if (rb && cur) { rb.checked = !!cur.ready; $('ed-ready-wrap').classList.toggle('on', !!cur.ready); $('ed-ready-txt').textContent = cur.ready ? 'Ready ✓' : 'Ready'; }
       const entry = document.querySelector('#ed-list [data-clip="' + file + '"]');
       if (entry) entry.scrollIntoView({ block: 'center' });
     });

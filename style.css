@@ -174,9 +174,9 @@ details.lite summary small{color:var(--muted);margin-left:6px}
 .readiness .bad b{color:#ff6b8b}
 .readiness .bad{cursor:pointer;color:#ffd0da}
 
-.ready-toggle{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;padding:6px 10px;border:1px solid #26262f;border-radius:10px;background:#16161d;user-select:none}
+.ready-toggle{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;padding:6px 4px;border:none;background:transparent;user-select:none}
 .ready-toggle input{appearance:none;width:34px;height:19px;border-radius:999px;background:#33333f;position:relative;cursor:pointer;transition:background .15s;flex:none;margin:0}
 .ready-toggle input::after{content:'';position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#9a9aa8;transition:left .15s,background .15s}
 .ready-toggle input:checked{background:#16a34a}
 .ready-toggle input:checked::after{left:17px;background:#fff}
-.ready-toggle.on{border-color:#16a34a;color:#4ade80;font-weight:700}
+.ready-toggle.on{color:#4ade80;font-weight:700}
