@@ -13,6 +13,7 @@ Optional cookies (never read unless you ask for them):
   data/ytdl.json                                           {"cookies_browser": "chrome"} instead of environment variables
 Set NEONCLIPPING_NO_AUTOUPDATE=1 to turn off the daily yt-dlp update.
 """
+import store
 from pathlib import Path
 import json, os, subprocess, sys, time
 
@@ -24,7 +25,7 @@ def update_ytdlp(force=False):
     """pip-upgrade yt-dlp (with its YouTube helper extras) at most once a day. Silent and offline-safe."""
     if os.environ.get('NEONCLIPPING_NO_AUTOUPDATE') == '1' and not force:
         return False
-    stamp = DATA / '.ytdlp_checked'
+    stamp = store.cache(DATA) / '.ytdlp_checked'
     try:
         if not force and time.time() - stamp.stat().st_mtime < UPDATE_EVERY:
             return False

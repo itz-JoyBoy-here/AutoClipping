@@ -7,6 +7,7 @@ shown again by the page and is never written to the error log.
 Settings: data/llm.json  {"enabled": true, "base_url": "https://api.groq.com/openai/v1", "model": "llama-3.3-70b-versatile", "api_key": "..."}
 or the environment variables NEONCLIPPING_LLM_BASE_URL, NEONCLIPPING_LLM_MODEL, NEONCLIPPING_LLM_KEY.
 """
+import store
 from pathlib import Path
 from urllib.parse import urlparse
 import json, os, re, time, urllib.error, urllib.request
@@ -63,7 +64,9 @@ def list_models(base_url=None, api_key=None):
 
 
 def _path():
-    return Path(os.environ.get('NEONCLIPPING_DATA_DIR', str(DATA))) / 'llm.json'
+    base = Path(os.environ.get('NEONCLIPPING_DATA_DIR', str(DATA)))
+    new = base / 'config' / 'llm.json'
+    return new if new.exists() or not (base / 'llm.json').exists() else base / 'llm.json'
 
 
 def valid_base_url(value):

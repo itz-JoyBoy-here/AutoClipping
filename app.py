@@ -415,7 +415,7 @@ def start_make(b, previous=None):
      import chat_replay      # 3C: the finished stream's chat (text only), read in the background while the audio downloads
      chat_box={}
      def read_chat(info=info):
-      rows=chat_replay.load(info,url,DATA)
+      rows=chat_replay.load(info,url,store.cache(DATA))
       chat_box['sig']=chat_replay.signals(rows,float(info.get('duration') or 0)) if rows else None
       if rows:save(job,{'chat_messages':len(rows)})
      chat_thread=threading.Thread(target=read_chat,daemon=True);chat_thread.start()

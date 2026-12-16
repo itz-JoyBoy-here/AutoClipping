@@ -8,6 +8,7 @@
 Nothing is sent automatically. Video links, file paths with user names, e-mails, IP addresses and token-like values are removed
 before anything is shown, saved to the log or shared. Never read here: video files, transcripts, cookies, browser data.
 """
+import store
 from pathlib import Path
 import json, os, platform, re, subprocess, sys, time, urllib.parse, urllib.request
 
@@ -46,7 +47,7 @@ def redact(text):
 
 
 def _log_path():
-    return DATA / 'errors.log'
+    return store.logs(DATA) / 'errors.log'
 
 
 def log_error(stage, message, kind=''):
@@ -114,7 +115,7 @@ def environment():
     except Exception:                      # noqa: BLE001
         info['yt_dlp'] = 'missing'
     try:
-        info['yt_dlp_checked'] = (DATA / '.ytdlp_checked').read_text(encoding='utf-8').strip()
+        info['yt_dlp_checked'] = store._find(DATA, '.ytdlp_checked', ('cache',)).read_text(encoding='utf-8').strip()
     except OSError:
         info['yt_dlp_checked'] = 'never'
     try:

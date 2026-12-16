@@ -18,7 +18,7 @@ import re
 import shutil
 from pathlib import Path
 
-FOLDERS = ("sources", "exports", "subtitles", "thumbnails", "records", "cache")
+FOLDERS = ("sources", "exports", "subtitles", "thumbnails", "records", "cache", "config", "logs")
 
 
 def ensure(data):
@@ -56,6 +56,14 @@ def records(data):
 
 def cache(data):
     return folder(data, "cache")
+
+
+def config(data):
+    return folder(data, "config")
+
+
+def logs(data):
+    return folder(data, "logs")
 
 
 def _find(data, filename, folders):
@@ -128,6 +136,16 @@ def _destination(data, path):
         return "cache"
     if suffix == ".json" and (_HEX.match(stem) or name.endswith((".state.json", ".request.json", ".resume.json", ".words.json"))):
         return "records"
+    if name.endswith(".package.json") or name in ("jobs.sqlite3", "youtube-feed.store"):
+        return "records"
+    if name == "llm.json":
+        return "config"
+    if name == "errors.log":
+        return "logs"
+    if name == ".ytdlp_checked" or name.endswith(".live_chat.json"):
+        return "cache"
+    if path.is_dir() and _HEX.match(name):
+        return "cache"  # leftover download temp folder
     if suffix == ".mp4":
         record = Path(data) / "records" / (stem + ".json")
         legacy_record = Path(data) / (stem + ".json")
@@ -147,7 +165,7 @@ def migrate(data):
     data = ensure(data)
     moved = 0
     for path in sorted(data.iterdir()):
-        if path.name in FOLDERS or path.name == "preferences":
+        if path.name in FOLDERS or path.name in ("preferences", "models", "transcripts", "bundles"):
             continue
         target_folder = _destination(data, path)
         if not target_folder:

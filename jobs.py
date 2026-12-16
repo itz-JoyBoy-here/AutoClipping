@@ -1,4 +1,5 @@
 """Persistent local processing queue with pause, scheduled starts and explicit interrupted-job retry."""
+import store
 import json
 import logging
 import sqlite3
@@ -119,7 +120,7 @@ class JobQueue:
         if hasattr(self,'worker'):self.worker.join(timeout=2)
 
 def attach(app,data,state,handlers,resume_make=None):
-    queue=JobQueue(Path(data)/'jobs.sqlite3',handlers,state,resume_make=resume_make)
+    queue=JobQueue(store.records(data)/'jobs.sqlite3',handlers,state,resume_make=resume_make)
     app.processing_queue=queue
 
     @app.get('/queue')

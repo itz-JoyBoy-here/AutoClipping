@@ -1,5 +1,6 @@
 """Public YouTube uploads and current broadcasts from a curated gaming watchlist."""
 
+import store
 import json
 import logging
 import re
@@ -116,7 +117,9 @@ def youtube_watchlist(rows):
 
 
 def attach(app, data_dir):
-    path = data_dir / "youtube-feed.store"
+    path = store.records(data_dir) / "youtube-feed.store"
+    if not path.exists() and (data_dir / "youtube-feed.store").exists():
+        path = data_dir / "youtube-feed.store"
     try:
         snapshot = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(snapshot, dict):
