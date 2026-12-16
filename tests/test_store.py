@@ -88,3 +88,21 @@ class DateFolderTests(unittest.TestCase):
             flat = data / 'exports' / 'old-clip.mp4'; flat.write_bytes(b'x')
             store.migrate(data)
             self.assertTrue((data / 'exports' / today / 'old-clip.mp4').exists())
+
+class SourceNameTests(unittest.TestCase):
+    def test_source_named_by_title_and_found_by_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp); store.ensure(data)
+            path = store.source_path_for(data, 'GTA VI Secret Places LIVE!')
+            path.write_bytes(b'x')
+            store.register_source(data, 'a' * 32, 'GTA VI Secret Places LIVE!', path)
+            self.assertEqual(path.name, 'gta-vi-secret-places-live.mp4')
+            self.assertEqual(store.source(data, 'a' * 32).name, 'gta-vi-secret-places-live.mp4')
+    def test_old_hex_source_renamed_from_request_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp); store.ensure(data)
+            job = 'b' * 32
+            (store.sources(data) / (job + '.mp4')).write_bytes(b'x')
+            (store.records(data) / (job + '.request.json')).write_text(json.dumps({'url': 'u', 'title': 'My Stream Title'}))
+            store.migrate(data)
+            self.assertEqual(store.source(data, job).name, 'my-stream-title.mp4')

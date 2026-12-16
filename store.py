@@ -112,7 +112,75 @@ def media(data, file_id):
 
 
 def source(data, file_id):
+    mapping = _find(data, file_id + ".source.json", ("records",))
+    if mapping.exists():
+        try:
+            name = json.loads(mapping.read_text(encoding="utf-8")).get("file_name")
+        except (ValueError, OSError):
+            name = None
+        if name:
+            candidate = _find(data, name, ("sources",))
+            if candidate.exists():
+                return candidate
     return _find(data, file_id + ".mp4", ("sources", "exports"))
+
+
+def source_path_for(data, title):
+    """Next free source filename from the video title: title.mp4, title-1.mp4..."""
+    folder_path = sources(data)
+    base_name = slug(title, "source-video")
+    taken = {f.name for f in (Path(data) / "sources").rglob("*.mp4")}
+    candidate = folder_path / (base_name + ".mp4")
+    version = 1
+    while candidate.name in taken:
+        candidate = folder_path / ("%s-%d.mp4" % (base_name, version))
+        version += 1
+    return candidate
+
+
+def register_source(data, file_id, title, path):
+    record = records(data) / (file_id + ".source.json")
+    record.write_text(json.dumps({"title": title or "", "file_name": Path(path).name}, indent=2), encoding="utf-8")
+    return path
+
+
+def rename_sources(data):
+    """Rename old hex-named source videos to their YouTube title where known."""
+    data = Path(data)
+    renamed = 0
+    root = data / "sources"
+    if not root.exists():
+        return 0
+    for path in sorted(root.rglob("*.mp4")):
+        if not _HEX.match(path.stem):
+            continue
+        title = ""
+        for suffix in (".source.json", ".request.json", ".state.json"):
+            record = _find(data, path.stem + suffix, ("records",))
+            if record.exists():
+                try:
+                    info = json.loads(record.read_text(encoding="utf-8"))
+                except (ValueError, OSError):
+                    continue
+                title = info.get("title") or (info.get("source") or {}).get("title") or ""
+                if title:
+                    break
+        if not title:
+            continue
+        destination = source_path_for(data, title)
+        destination = path.parent / destination.name
+        version = 1
+        taken = {f.name for f in root.rglob("*.mp4")}
+        while destination.name in taken:
+            destination = path.parent / ("%s-%d.mp4" % (slug(title, "source-video"), version))
+            version += 1
+        try:
+            path.rename(destination)
+            register_source(data, path.stem, title, destination)
+            renamed += 1
+        except OSError:
+            continue
+    return renamed
 
 
 def record_path(data, file_id):
@@ -218,6 +286,7 @@ def migrate(data):
             except OSError:
                 continue
     moved += rename_exports(data)
+    moved += rename_sources(data)
     return moved
 
 

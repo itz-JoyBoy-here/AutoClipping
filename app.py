@@ -54,12 +54,13 @@ def native_layouts(top:float=.32,aspect:str='vertical',resolution:int=1080):
 
 @app.post('/upload')
 async def upload(file:UploadFile=File(...)):
- id=uuid.uuid4().hex;p=store.sources(DATA)/(id+'.mp4')
+ id=uuid.uuid4().hex;p=store.source_path_for(DATA,Path(file.filename or 'uploaded-video').stem)
  with p.open('wb') as out:
   while b:=await file.read(4*1024*1024):out.write(b)
  try:m=probe(p)
  except Exception:
   p.unlink(missing_ok=True);raise HTTPException(400,'Choose a playable video file.')
+ store.register_source(DATA,id,Path(file.filename or '').stem,p)
  return {'id':id,**m}
 @app.get('/media/{id}')
 def media(id:str):
@@ -594,6 +595,11 @@ def start_make(b, previous=None):
       try:
        with _yt({'format':(source_format(src_h) if attempt<2 else 'b[height<=720][ext=mp4]/b[height<=720]/b'),'merge_output_format':'mp4','outtmpl':str(store.sources(DATA)/(name+'.%(ext)s')),
                  'download_ranges':download_range_func(None,[edit_section(c['start'],c['end'])])}) as y:y.download([url])
+       downloaded=store.source(DATA,name)
+       if title and downloaded.exists():
+        lo,hi=edit_section(c['start'],c['end'])
+        named=store.source_path_for(DATA,f"{title} {int(lo)}-{int(hi)}s")
+        downloaded.rename(named);store.register_source(DATA,name,title,named)
        return name
       except Exception:
        if attempt==2:raise

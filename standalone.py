@@ -87,7 +87,7 @@ def attach(app,DATA,state,probe):
                 rec=json.loads(f.read_text())
                 if rec.get('url')==url and rec.get('height',720)>=height and rec.get('window')==(list(window) if window else None):
                     cached=store.source(DATA,f.name.split('.')[0])
-                    if cached.exists():probe(cached);return cached.stem,cached
+                    if cached.exists():probe(cached);return f.name.split('.')[0],cached
             except (OSError,ValueError,subprocess.SubprocessError):pass
         if not window:
             state.get(job,{}).update(stage='Checking video length…',message='Checking video length…')
@@ -102,7 +102,10 @@ def attach(app,DATA,state,probe):
                 if prefer_whole_download(info.get('duration'),window):ranged=None      # fast whole download, cut afterwards
             except Exception:pass
         directory=store.cache(DATA)/job;directory.mkdir(parents=True,exist_ok=True)
-        target=store.sources(DATA)/(job+'.mp4')
+        video_title=''
+        try:video_title=str(info.get('title') or '')
+        except Exception:pass
+        target=store.source_path_for(DATA,video_title) if video_title else store.sources(DATA)/(job+'.mp4')
         def progress(event):
             if event.get('status')=='downloading':
                 got=event.get('downloaded_bytes',0);total=event.get('total_bytes') or event.get('total_bytes_estimate') or 0
@@ -163,7 +166,8 @@ def attach(app,DATA,state,probe):
             full.unlink(missing_ok=True)
             if cut.returncode:raise RuntimeError(cut.stderr[-500:])
         probe(target)
-        (store.records(DATA)/(job+'.request.json')).write_text(json.dumps({'url':url,'height':height,'window':list(window) if window else None}),encoding='utf-8')
+        store.register_source(DATA,job,video_title,target)
+        (store.records(DATA)/(job+'.request.json')).write_text(json.dumps({'url':url,'height':height,'window':list(window) if window else None,'title':video_title,'file_name':target.name}),encoding='utf-8')
         return job,target
 
     def new_source(body):
