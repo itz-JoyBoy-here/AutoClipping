@@ -543,6 +543,36 @@ def rename_clip(data, file_id, title):
                 cover.rename(target)
                 moved.append(target.name)
             break
+    old_title = str(settings.get("title") or "").strip()
     settings["title"] = title
+    # Keep the copy-paste post text in step: it starts with the old title.
+    post_caption = settings.get("post_caption")
+    if old_title and isinstance(post_caption, str) and post_caption.startswith(old_title):
+        settings["post_caption"] = title + post_caption[len(old_title):]
     record.write_text(json.dumps(payload), encoding="utf-8")
+    # Keep the ready-to-post package in step too, without touching its
+    # description, hook or tags: only the title fields change.
+    package_file = _find(data, file_id + ".package.json", ("records",))
+    if package_file.exists():
+        try:
+            package = json.loads(package_file.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            package = None
+        if isinstance(package, dict):
+            package_old = str(package.get("title") or "").strip()
+            package["title"] = title
+            options = package.get("title_options")
+            if isinstance(options, list):
+                for option in options:
+                    if isinstance(option, dict) and str(option.get("title") or "").strip() == package_old:
+                        option["title"] = title
+                        break
+            text = package.get("text")
+            if isinstance(text, str) and package_old:
+                package["text"] = text.replace("TITLE: " + package_old, "TITLE: " + title, 1)
+            try:
+                package_file.write_text(
+                    json.dumps(package, ensure_ascii=False, indent=2), encoding="utf-8")
+            except OSError:
+                pass
     return {"title": title, "export_name": result.get("export_name"), "moved": moved}

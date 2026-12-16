@@ -162,3 +162,31 @@ class RenameClipTests(unittest.TestCase):
             payload = _json.loads(rec.read_text())
             self.assertEqual(payload["settings"]["title"], "Lucia mom discovers a scam")
             self.assertEqual(store.media(data, "abc123").name, "lucia_mom_discovers_a_scam.mp4")
+
+    def test_rename_syncs_post_caption_and_package_title(self):
+        import json as _json
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            exp = store.exports(data) / "old_title.mp4"
+            exp.write_bytes(b"v")
+            rec = store.records(data) / "abc123.json"
+            rec.write_text(_json.dumps({
+                "settings": {"title": "Old title",
+                             "post_caption": "Old title\n\nWatch this\n\n#gta6"},
+                "result": {"status": "done", "export_name": exp.name}}))
+            package_file = store.records(data) / "abc123.package.json"
+            package_file.write_text(_json.dumps({
+                "title": "Old title", "description": "Keep me", "hook": "Keep hook",
+                "title_options": [{"title": "Old title"}, {"title": "Other option"}],
+                "text": "TITLE: Old title\nCTR: 80/100\n\nDESCRIPTION: Keep me"}))
+            store.rename_clip(data, "abc123", "New title")
+            payload = _json.loads(rec.read_text())
+            self.assertEqual(payload["settings"]["post_caption"],
+                             "New title\n\nWatch this\n\n#gta6")
+            package = _json.loads(package_file.read_text())
+            self.assertEqual(package["title"], "New title")
+            self.assertEqual(package["title_options"][0]["title"], "New title")
+            self.assertEqual(package["title_options"][1]["title"], "Other option")
+            self.assertTrue(package["text"].startswith("TITLE: New title"))
+            self.assertEqual(package["description"], "Keep me")
+            self.assertEqual(package["hook"], "Keep hook")
