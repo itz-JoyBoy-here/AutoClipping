@@ -217,4 +217,50 @@ def migrate(data):
                 moved += 1
             except OSError:
                 continue
+    moved += rename_exports(data)
     return moved
+
+
+def rename_exports(data):
+    """Give old hex-named exported clips their title name (slug, -1, -2...).
+
+    The record's export_name is updated so the library keeps finding the file.
+    """
+    data = Path(data)
+    renamed = 0
+    records_root = data / "records"
+    if not records_root.exists():
+        return 0
+    for record_path in sorted(records_root.rglob("*.json")):
+        if record_path.name.endswith((".state.json", ".request.json", ".resume.json", ".words.json", ".package.json")):
+            continue
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            continue
+        result = record.get("result") or {}
+        if result.get("status") != "done":
+            continue
+        file_id = record_path.stem
+        current = _find(data, result.get("export_name") or (file_id + ".mp4"), ("exports",))
+        if not current.exists() or not _HEX.match(current.stem):
+            continue
+        title = (record.get("settings") or {}).get("title") or "clip"
+        destination = export_path(data, title)
+        # keep the clip in its own date folder, only the name changes
+        destination = current.parent / destination.name
+        version = 1
+        taken = {f.name for f in (data / "exports").rglob("*.mp4")}
+        while destination.name in taken:
+            destination = current.parent / ("%s-%d.mp4" % (slug(title), version))
+            version += 1
+        try:
+            current.rename(destination)
+            result["export_name"] = destination.name
+            result["export_path"] = str(destination)
+            record["result"] = result
+            record_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+            renamed += 1
+        except OSError:
+            continue
+    return renamed

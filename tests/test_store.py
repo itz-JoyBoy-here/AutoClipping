@@ -27,8 +27,8 @@ class StoreTests(unittest.TestCase):
         (self.data / (src + '.mp4')).write_bytes(b'x')
         (self.data / 'weights.json').write_text('{}')
         moved = store.migrate(self.data)
-        self.assertEqual(moved, 5)
-        self.assertTrue((self.data / 'exports' / self.today / (clip + '.mp4')).exists())
+        self.assertEqual(moved, 6)  # 5 moves + 1 export rename
+        self.assertTrue((self.data / 'exports' / self.today / 'clip.mp4').exists())
         self.assertTrue((self.data / 'records' / self.today / (clip + '.json')).exists())
         self.assertTrue((self.data / 'subtitles' / self.today / (clip + '.srt')).exists())
         self.assertTrue((self.data / 'thumbnails' / self.today / (clip + '.cover.jpg')).exists())
@@ -60,6 +60,21 @@ class StoreTests(unittest.TestCase):
         store.migrate(self.data)
         self.assertEqual((store.subtitles(self.data) / 'x.srt').read_text(), 'new')
         self.assertTrue((self.data / 'x.srt').exists())
+
+class RenameExportTests(unittest.TestCase):
+    def test_old_hex_export_gets_title_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp); store.ensure(data)
+            job = 'a' * 32
+            old = store.exports(data) / (job + '.mp4'); old.write_bytes(b'x')
+            record = {'settings': {'title': 'GTA 6 Car Theft Gone Wrong'}, 'result': {'status': 'done', 'file': job}}
+            (store.records(data) / (job + '.json')).write_text(json.dumps(record))
+            store.migrate(data)
+            renamed = list((data / 'exports').rglob('gta-6-car-theft-gone-wrong.mp4'))
+            self.assertEqual(len(renamed), 1)
+            saved = json.loads(store.record_path(data, job).read_text())
+            self.assertEqual(saved['result']['export_name'], 'gta-6-car-theft-gone-wrong.mp4')
+            self.assertEqual(store.media(data, job).name, 'gta-6-car-theft-gone-wrong.mp4')
 
 class DateFolderTests(unittest.TestCase):
     def test_new_files_go_to_today_and_resolver_finds_old_dates(self):
