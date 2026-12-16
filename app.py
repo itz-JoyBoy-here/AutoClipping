@@ -101,7 +101,7 @@ def library():
  records=[]
  groups=app.reedit_groups()
  for f in list(store.base(DATA,'records').rglob('*.json'))+list(DATA.glob('*.json')):
-  if f.name.endswith(('.state.json','.request.json','.words.json')):continue
+  if f.name.endswith(('.state.json','.request.json','.words.json','.package.json','.source.json')):continue
   try:
    j=json.loads(f.read_text());result=j.get('result',{})
    if result.get('status')=='done' and not j.get('superseded_by') and store.media(DATA,f.stem).exists():
@@ -112,7 +112,7 @@ def library():
       sc_=min(99,round(100*learn.score(st_['features'],{k:float(wt_.get(k,learn.DEFAULT[k])) for k in learn.FEATURES})))
      except Exception:sc_=None
     records.append({'score':sc_,'score_parts':st_.get('viral_parts') or {},'id':f.stem,'title':j.get('settings',{}).get('title') or 'NeonClipping clip','created':f.stat().st_mtime,'meta':result.get('meta',{}),'settings':j.get('settings',{}),'srt':bool(result.get('srt')) and store.subtitle(DATA,f.stem,'srt').exists(),**app.reedit_metadata(f.stem,j,groups)})
-  except (ValueError,OSError):pass
+  except Exception:pass
  return sorted(records,key=lambda j:j['created'],reverse=True)
 
 def source_range(b):
