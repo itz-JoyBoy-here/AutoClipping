@@ -8,6 +8,8 @@ import json
 import math
 import subprocess
 
+import store
+
 MAX_PIECES = 16
 
 
@@ -53,12 +55,12 @@ def graph(pieces, audio):
 def build(data, origin, pieces):
     """Make (once) the joined file for these pieces; returns its id. Same pieces -> same file."""
     sid = derived_id(origin, pieces)
-    out = data / (sid + '.mp4')
-    if out.exists():
+    if store.source(data, sid).exists():
         return sid
-    src = data / (origin + '.mp4')
+    out = store.sources(data) / (sid + '.mp4')
+    src = store.source(data, origin)
     audio = has_audio(src)
-    tmp = data / (sid + '.part.mp4')
+    tmp = store.cache(data) / (sid + '.part.mp4')
     cmd = ['ffmpeg', '-y', '-v', 'error', '-i', str(src), '-filter_complex', graph(pieces, audio), '-map', '[v]'] + (['-map', '[a]', '-c:a', 'aac', '-b:a', '192k'] if audio else ['-an']) + \
           ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-movflags', '+faststart', str(tmp)]
     r = subprocess.run(cmd, capture_output=True, text=True)

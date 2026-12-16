@@ -106,3 +106,18 @@ class SourceNameTests(unittest.TestCase):
             (store.records(data) / (job + '.request.json')).write_text(json.dumps({'url': 'u', 'title': 'My Stream Title'}))
             store.migrate(data)
             self.assertEqual(store.source(data, job).name, 'my_stream_title.mp4')
+
+
+class LegacyFolderTests(unittest.TestCase):
+    def test_editor_exports_bundles_and_previews_move_into_dated_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp); store.ensure(data); today = time.strftime('%Y-%m-%d')
+            (data / 'editor-exports').mkdir(); (data / 'editor-exports' / 'a.zip').write_bytes(b'x')
+            (data / 'bundles').mkdir(); (data / 'bundles' / 'b.zip').write_bytes(b'x')
+            preview = data / 'thumbnails' / ('c' * 32 + '-preview'); preview.mkdir(parents=True)
+            (preview / '0.jpg').write_bytes(b'x')
+            store.migrate(data)
+            self.assertTrue((data / 'exports' / today / 'a.zip').exists())
+            self.assertTrue((data / 'exports' / today / 'b.zip').exists())
+            self.assertFalse((data / 'editor-exports').exists())
+            self.assertTrue((data / 'thumbnails' / today / ('c' * 32 + '_preview') / '0.jpg').exists())

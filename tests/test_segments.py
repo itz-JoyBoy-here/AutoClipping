@@ -3,6 +3,7 @@ import shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import segments
+import store
 
 
 class ValidateTests(unittest.TestCase):
@@ -32,7 +33,7 @@ class BuildTests(unittest.TestCase):
             subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x90:rate=15:duration=10', '-f', 'lavfi', '-i', 'sine=duration=10',
                             '-shortest', '-pix_fmt', 'yuv420p', str(d / 'abc.mp4')], check=True)
             sid = segments.build(d, 'abc', [(1.0, 3.0), (6.0, 9.0)])
-            out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(d / (sid + '.mp4'))], capture_output=True, text=True).stdout
+            out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(store.source(d, sid))], capture_output=True, text=True).stdout
             self.assertAlmostEqual(float(out), 5.0, delta=0.3)
             self.assertEqual(segments.build(d, 'abc', [(1.0, 3.0), (6.0, 9.0)]), sid)
 

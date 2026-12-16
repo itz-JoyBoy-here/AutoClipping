@@ -93,8 +93,8 @@ def attach(app, data, live, start_live):
 
     def clip_counts():
         counts = {}
-        for f in Path(data).glob('*.json'):
-            if f.name.endswith(('.state.json', '.words.json', '.request.json')):
+        for f in list((Path(data)/'records').rglob('*.json'))+list(Path(data).glob('*.json')):
+            if f.name.endswith(('.state.json', '.words.json', '.request.json', '.package.json', '.source.json', '.resume.json')):
                 continue
             try:
                 j = json.loads(f.read_text(encoding='utf-8'))

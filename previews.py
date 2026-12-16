@@ -7,7 +7,7 @@ import ytdl
 from PIL import Image
 
 def prepare(url,job,data,probe,publish):
-    folder=store.thumbnails(data)/(job+'-preview');folder.mkdir(exist_ok=True)
+    folder=store.thumbnails(data)/(job+'_preview');folder.mkdir(exist_ok=True)
     frames=[]
     def ready(file,t,meta,kind):
         frames.append({'url':f'/preview/{job}/{len(frames)}','time':round(t,1),'kind':kind})

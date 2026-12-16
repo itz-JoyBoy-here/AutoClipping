@@ -19,7 +19,9 @@ import encoders
 def media_path(data, key):
     if not isinstance(key, str) or not key.isalnum():
         raise ValueError("Choose a local video.")
-    path = data / (key + ".mp4")
+    path = store.source(data, key)
+    if not path.is_file():
+        path = store.media(data, key)
     if not path.is_file():
         raise ValueError("A draft source is missing.")
     return path
@@ -175,13 +177,15 @@ def attach(app, data, state, probe):
         job = uuid.uuid4().hex
         state[job] = {"status":"running","stage":"Preparing timeline"}
         def run():
-            output = store.exports(data)/(job+".mp4")
+            title = str(body.get("title") or "Timeline edit")[:150]
+            output = store.export_path(data, title)
             try:
                 assemble(data,rows,output,probe,lambda message:state[job].update(stage=message),body.get("music"))
                 meta = probe(output)
-                result = {"status":"done","file":job,"meta":meta}
+                result = {"status":"done","file":job,"meta":meta,"export_name":output.name}
                 # An assembled export is a new editable flat source with a separate cut list.
-                record = {"source":job,"settings":{"title":str(body.get("title") or "Timeline edit")[:150],
+                store.register_source(data, job, title, output)
+                record = {"source":job,"settings":{"title":title,
                           "start":0,"end":meta["duration"],"layout":"fill","cam":{"x":0,"y":0,"w":1,"h":1},
                           "game":{"x":0,"y":0,"w":1,"h":1},"words":[]},"segments":rows,"result":result}
                 (store.records(data)/(job+".json")).write_text(json.dumps(record),encoding="utf-8")

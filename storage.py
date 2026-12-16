@@ -47,7 +47,7 @@ def _inside(data, path):
 def clip_records(data):
     """{clip id: record} for finished clips (clip id = file stem of its mp4 and json)."""
     out = {}
-    for f in list((Path(data)/'records').glob('*.json'))+list(Path(data).glob('*.json')):
+    for f in list((Path(data)/'records').rglob('*.json'))+list(Path(data).glob('*.json')):
         if f.name.endswith(SKIP_JSON) or not HEX.match(f.stem):
             continue
         try:
@@ -61,11 +61,30 @@ def clip_records(data):
 
 def clip_files(data, clip_id):
     data = Path(data)
+    stem = store.media(data, clip_id).stem
     found = [store.media(data, clip_id), store.record_path(data, clip_id),
              store.subtitle(data, clip_id, 'ass'), store.subtitle(data, clip_id, 'srt'),
-             store.subtitle(data, clip_id, 'vtt'), store._find(data, clip_id + '.cover.jpg', ('thumbnails',)),
+             store.subtitle(data, clip_id, 'vtt'),
+             store._find(data, stem + '_cover.jpg', ('thumbnails',)),
+             store._find(data, clip_id + '.cover.jpg', ('thumbnails',)),
              store._find(data, clip_id + '.package.json', ('records',))]
-    return [f for f in found if f.exists()]
+    return [f for f in dict.fromkeys(found) if f.exists()]
+
+
+def _source_ids_by_name(data):
+    """{source file name: source id} from the register_source records, so a
+    title-named source is still recognised as the source a clip needs."""
+    out = {}
+    root = Path(data) / 'records'
+    if root.exists():
+        for f in root.rglob('*.source.json'):
+            try:
+                name = json.loads(f.read_text(encoding='utf-8')).get('file_name')
+            except (OSError, ValueError):
+                continue
+            if name:
+                out[name] = f.name[:-len('.source.json')]
+    return out
 
 
 def _newest(path):
@@ -102,12 +121,18 @@ def plan(data, action, days=30, now=None):
                     files.append(f)
             elif len(rel) == 1 and f.suffix in ('.m4a', '.webm', '.opus', '.wav') and _old(f, now):
                 files.append(f)
-            elif rel[0] == 'bundles' and f.suffix == '.zip' and _old(f, now, 3600):
+            elif rel[0] in ('bundles', 'exports') and f.suffix == '.zip' and _old(f, now, 3600):
                 files.append(f)
-        for d in data.iterdir():
-            if d.is_dir() and d.name.endswith('-preview') and _old(d, now):
-                files.append(d)
-            elif d.is_dir() and HEX.match(d.name) and _old(d, now):
+        for root in (data, data / 'thumbnails', data / 'cache'):
+            if not root.exists():
+                continue
+            for d in root.rglob('*'):
+                if not d.is_dir():
+                    continue
+                if d.name.endswith(('-preview', '_preview')) and _old(d, now):
+                    files.append(d)
+        for d in list(data.iterdir()) + (list((data / 'cache').iterdir()) if (data / 'cache').exists() else []):
+            if d.is_dir() and HEX.match(d.name) and _old(d, now):
                 if not any(f.suffix == '.mp4' and f.stat().st_size > 0 and not f.name.endswith('.part') for f in d.rglob('*') if f.is_file()):
                     files.append(d)          # a job folder with only partial downloads
         files = _dedupe(files)
@@ -117,13 +142,17 @@ def plan(data, action, days=30, now=None):
                 files.append(d)
     elif action in ('orphans', 'sources'):
         used = _used_sources(clips.values())
-        for f in list((data/'sources').glob('*.mp4'))+list(data.glob('*.mp4')):
+        by_name = _source_ids_by_name(data)
+        sources_root = data / 'sources'
+        candidates = (list(sources_root.rglob('*.mp4')) if sources_root.exists() else []) + list(data.glob('*.mp4'))
+        for f in candidates:
             # a video imported today may still be open in the editor, so unused sources must be a day old
-            if f.stem in clips or not _old(f, now, 86400 if action == 'orphans' else 3600):
+            source_id = by_name.get(f.name, f.stem)
+            if source_id in clips or f.stem in clips or not _old(f, now, 86400 if action == 'orphans' else 3600):
                 continue
-            if action == 'orphans' and f.stem not in used:
+            if action == 'orphans' and source_id not in used:
                 files.append(f)
-            elif action == 'sources' and f.stem in used:
+            elif action == 'sources' and source_id in used:
                 files.append(f)
     elif action == 'old_clips':
         cutoff = now - max(1, int(days)) * 86400
@@ -190,8 +219,8 @@ def delete_clips(data, ids, with_sources=False):
     if with_sources:
         used = _used_sources(clip_records(data).values())
         for s in sources:
-            p = data / (s + '.mp4')
-            if HEX.match(s) and s not in used and p.exists():
+            p = store.source(data, s)
+            if s.isalnum() and s not in used and p.exists() and _inside(data, p):
                 size = _size(p)
                 try:
                     p.unlink()

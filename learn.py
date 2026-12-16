@@ -12,6 +12,8 @@ import threading
 from pathlib import Path
 import numpy as np
 
+import store
+
 FEATURES = ['loud', 'shout', 'words', 'motion', 'flash', 'strobe', 'cuts', 'llm', 'chat', 'replay', 'bang', 'window']
 DEFAULT = {'loud': .06, 'shout': .05, 'words': .22, 'motion': .08, 'flash': .03, 'strobe': .02, 'cuts': .02, 'llm': .28, 'chat': .14, 'replay': .16, 'bang': .05, 'window': .30}   # content decides (llm/window/words); loudness only breaks ties between similar moments. replay: YouTube Most replayed (replay.py); window: moments.py two-pass transcript score
 MIN_RATINGS = 8
@@ -69,7 +71,7 @@ def moment_id(data,file):
     seen=set()
     while file not in seen:
         seen.add(file)
-        try:parent=json.loads((Path(data)/(file+'.json')).read_text(encoding='utf-8')).get('settings',{}).get('revision_of')
+        try:parent=json.loads(store.record_path(data,file).read_text(encoding='utf-8')).get('settings',{}).get('revision_of')
         except (OSError,ValueError):break
         if not isinstance(parent,str) or not parent.isalnum():break
         file=parent

@@ -277,7 +277,7 @@ def attach(app,data,state,probe,export,save):
                 pieces = settings.get('segments')
                 origin = settings.get('origin_id')
                 piece_list = None
-                if pieces and origin and (data / (origin + '.mp4')).exists():
+                if pieces and origin and store.source(data, origin).exists():
                     try:
                         piece_list = [(float(p['start']), float(p['end'])) for p in pieces]
                     except (KeyError, TypeError, ValueError):
@@ -292,7 +292,7 @@ def attach(app,data,state,probe,export,save):
                         new_pieces = trim_pieces(piece_list, trim_start, trim_end)
                         if not new_pieces:
                             raise HTTPException(400, f'The start is past the end of the saved clip ({derived_len:.1f}s).')
-                        origin_dur = probe(data / (origin + '.mp4'))['duration']
+                        origin_dur = probe(store.source(data, origin))['duration']
                         max_end = derived_len + max(0.0, origin_dur - piece_list[-1][1])
                         if trim_end > max_end + .05:
                             raise HTTPException(400, f'The original video saved here is only {origin_dur:.1f}s long, so this clip cannot go past {max_end:.1f}s. To go further, re-import a longer part of the original video.')
@@ -315,7 +315,7 @@ def attach(app,data,state,probe,export,save):
                         settings['words'] = merge_context_words(settings['words'], context_to_derived(settings.get('context_words'), piece_list), trim_start, trim_end)
                         settings['start'] = trim_start; settings['end'] = trim_end
                 else:
-                    have = probe(data / (source + '.mp4'))['duration']
+                    have = probe(store.source(data, source))['duration']
                     if trim_end > have + .05: raise HTTPException(400, f'The saved video is only {have:.1f}s long here, so the end cannot be later than that. To extend further, re-import a longer part of the original video.')
                     settings['words'] = trim_words(settings['words'], trim_start - float(settings['start']), trim_end - trim_start)
                     settings['words'] = merge_context_words(settings['words'], settings.get('context_words'), trim_start, trim_end)

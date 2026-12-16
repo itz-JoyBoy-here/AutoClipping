@@ -212,8 +212,8 @@ def attach(app,DATA,state,probe):
     @app.get('/preview/{job}/{index}')
     def preview_file(job:str,index:int):
         if not job.isalnum() or not 0<=index<4:raise HTTPException(404)
-        p=store.thumbnails(DATA)/(job+'-preview')/(str(index)+'.jpg')
-        if not p.exists():raise HTTPException(404)
+        p=next((f for name in (job+'_preview',job+'-preview') for f in (store.base(DATA,'thumbnails').rglob(name+'/'+str(index)+'.jpg'))),None)
+        if p is None:raise HTTPException(404)
         return FileResponse(p,media_type='image/jpeg')
 
     @app.post('/analyze')

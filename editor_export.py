@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, Response
 import camfx
 import encoders
 import layouts
+import store
 import styling
 from reedit import latest_file, read_record
 
@@ -114,7 +115,7 @@ def build(data, file, folder, probe):
     record = read_record(data, file)
     settings = record["settings"]
     source_id = str(record.get("source", ""))
-    source = data / (source_id + ".mp4")
+    source = store.source(data, source_id)
     if not source_id.isalnum() or not source.is_file():
         raise HTTPException(409, "The saved source is unavailable.")
     width, height, requested_fps = layouts.output_settings(settings)
@@ -156,7 +157,7 @@ def build(data, file, folder, probe):
                         "-pix_fmt", "yuva444p10le", str(output / "Facecam.mov")],
                        capture_output=True, timeout=1200, check=True)
         (output / "NeonClipping.xml").write_text(interchange(output, title, width, height, fps, frames, audio), encoding="utf-8")
-        srt = data / (file + ".srt")
+        srt = store.subtitle(data, file, "srt")
         if srt.is_file() and record["result"].get("caption_words"):
             shutil.copyfile(srt, output / "Captions.srt")
         (output / "Import.txt").write_text(
@@ -176,20 +177,20 @@ def build(data, file, folder, probe):
 
 
 def attach(app, data, probe):
-    folder = data / "editor-exports"
+    legacy = data / "editor-exports"
 
     @app.post("/editor-export")
     def export_editor_project(body: dict):
         file = body.get("file", "")
         if not isinstance(file, str) or not re.fullmatch(r"[a-zA-Z0-9]{1,64}", file):
             raise HTTPException(400, "Choose a saved clip.")
-        return build(data, file, folder, probe)
+        return build(data, file, store.exports(data), probe)
 
     @app.get("/editor-export/{token}")
     def download_editor_project(token: str):
         if not re.fullmatch(r"[a-f0-9]{32}", token):
             raise HTTPException(404)
-        archive = folder / (token + ".zip")
+        archive = next(iter(sorted((data / "exports").rglob(token + ".zip"))), legacy / (token + ".zip"))
         if not archive.is_file():
             raise HTTPException(404, "This editing export is unavailable.")
         return FileResponse(archive, filename="NeonClipping-editing-tracks.zip", media_type="application/zip")
@@ -198,7 +199,7 @@ def attach(app, data, probe):
     def download_reaction(file: str, at: float = 0):
         if not re.fullmatch(r"[a-zA-Z0-9]{1,64}", file) or not math.isfinite(at):
             raise HTTPException(400, "Choose a saved clip and a valid time.")
-        clip = data / (latest_file(data, file) + ".mp4")
+        clip = store.media(data, latest_file(data, file))
         if not clip.is_file():
             raise HTTPException(404, "The saved clip is unavailable.")
         duration = probe(clip)["duration"]

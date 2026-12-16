@@ -51,7 +51,7 @@ def build_bundle(data, files, folder):
     return {'bundle':token,'clips':len(files),'bytes':path.stat().st_size,'download':'/bundles/'+token}
 
 def attach(app,data):
-    folder=Path(data)/'bundles'
+    legacy=Path(data)/'bundles'
     @app.post('/bundles')
     def create(body:dict):
         files=body.get('files')
@@ -60,11 +60,11 @@ def attach(app,data):
             files=app.reedit_video_files(anchor,record) if body.get('scope')=='video' else [anchor]
         if not isinstance(files,list) or any(not isinstance(file,str) for file in files):
             raise HTTPException(400,'Choose saved clips to download.')
-        return build_bundle(data,files,folder)
+        return build_bundle(data,files,store.exports(data))
 
     @app.get('/bundles/{token}')
     def download(token:str):
         if not re.fullmatch('[a-f0-9]{32}',token):raise HTTPException(404)
-        path=folder/(token+'.zip')
+        path=next(iter(sorted((Path(data)/'exports').rglob(token+'.zip'))),legacy/(token+'.zip'))
         if not path.exists():raise HTTPException(404,'Download unavailable. Prepare the bundle again.')
         return FileResponse(path,media_type='application/zip',filename='NeonClipping-clips.zip')

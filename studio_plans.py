@@ -10,6 +10,7 @@ import facecam_detect
 import llm
 import smart
 import transcripts
+import store
 from timeline import media_path
 
 
@@ -232,7 +233,7 @@ def attach(app,data,probe):
                     raise ValueError("Select up to three minutes for speaker tracking.")
                 rows=speaker_cuts(path,start,end)
             else:
-                sidecar=data/(key+".json")
+                sidecar=store.record_path(data,key)
                 settings=json.loads(sidecar.read_text(encoding="utf-8")).get("settings",{}) if sidecar.exists() else {}
                 words=settings.get("words") or transcripts.cached_source(data,path,body.get("language") or None)
                 if not words:

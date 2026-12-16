@@ -162,3 +162,21 @@ class DeleteClipTests(unittest.TestCase):
         r = storage.delete_clips(self.d, ['../x', 'f' * 32, 5, None, self.src])
         self.assertEqual(r['deleted'], 0)
         self.assertTrue((self.d / (self.src + '.mp4')).exists())
+
+
+class DatedLayoutTests(unittest.TestCase):
+    def test_title_named_used_source_is_not_an_orphan(self):
+        import store
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp); store.ensure(d)
+            clip, src = 'a' * 32, 'b' * 32
+            put(store.exports(d) / 'my_clip.mp4', 5000)
+            record = {'source': src, 'settings': {'title': 'My Clip'},
+                      'result': {'status': 'done', 'export_name': 'my_clip.mp4'}}
+            (store.records(d) / (clip + '.json')).write_text(json.dumps(record), encoding='utf-8')
+            source = store.source_path_for(d, 'Original Video Title')
+            put(source, 9000); age(source, 2 * 86400)
+            store.register_source(d, src, 'Original Video Title', source)
+            self.assertEqual(storage.clip_records(d).keys(), {clip})
+            self.assertNotIn('original_video_title.mp4', {f.name for f in storage.plan(d, 'orphans')['files']})
+            self.assertIn('original_video_title.mp4', {f.name for f in storage.plan(d, 'sources')['files']})

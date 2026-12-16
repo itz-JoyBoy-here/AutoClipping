@@ -119,7 +119,7 @@ def source(data, file_id):
         except (ValueError, OSError):
             name = None
         if name:
-            candidate = _find(data, name, ("sources",))
+            candidate = _find(data, name, ("sources", "exports"))
             if candidate.exists():
                 return candidate
     return _find(data, file_id + ".mp4", ("sources", "exports"))
@@ -228,7 +228,7 @@ def _destination(data, path):
     suffix = path.suffix.lower()
     if suffix in (".srt", ".vtt", ".ass"):
         return "subtitles"
-    if name.endswith(".cover.jpg") or name.endswith("-preview"):
+    if name.endswith(".cover.jpg") or name.endswith(("-preview", "_preview")):
         return "thumbnails"
     if ".audio." in name or suffix in (".part", ".ytdl"):
         return "cache"
@@ -295,6 +295,34 @@ def migrate(data):
                 moved += 1
             except OSError:
                 continue
+    for legacy_name in ("editor-exports", "bundles"):
+        legacy = data / legacy_name
+        if legacy.is_dir():
+            for path in sorted(legacy.iterdir()):
+                if not path.is_file():
+                    continue
+                destination = folder(data, "exports", path.stat().st_mtime) / path.name
+                if destination.exists():
+                    continue
+                try:
+                    shutil.move(str(path), str(destination)); moved += 1
+                except OSError:
+                    continue
+            try:
+                legacy.rmdir()
+            except OSError:
+                pass
+    thumbnails_root = data / "thumbnails"
+    if thumbnails_root.exists():
+        for path in sorted(thumbnails_root.iterdir()):
+            if path.is_dir() and path.name.endswith(("-preview", "_preview")):
+                destination = folder(data, "thumbnails", path.stat().st_mtime) / path.name.replace("-preview", "_preview")
+                if destination.exists():
+                    continue
+                try:
+                    shutil.move(str(path), str(destination)); moved += 1
+                except OSError:
+                    continue
     moved += rename_exports(data)
     moved += rename_sources(data)
     moved += underscore_names(data)
