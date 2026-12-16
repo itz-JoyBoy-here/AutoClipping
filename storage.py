@@ -63,8 +63,8 @@ def clip_files(data, clip_id):
     data = Path(data)
     found = [store.media(data, clip_id), store.record_path(data, clip_id),
              store.subtitle(data, clip_id, 'ass'), store.subtitle(data, clip_id, 'srt'),
-             store.subtitle(data, clip_id, 'vtt'), store.thumbnails(data) / (clip_id + '.cover.jpg'),
-             store.records(data) / (clip_id + '.package.json')]
+             store.subtitle(data, clip_id, 'vtt'), store._find(data, clip_id + '.cover.jpg', ('thumbnails',)),
+             store._find(data, clip_id + '.package.json', ('records',))]
     return [f for f in found if f.exists()]
 
 

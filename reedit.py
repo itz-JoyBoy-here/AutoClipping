@@ -135,7 +135,7 @@ def ancestors(data, file):
     out=[];todo=[file]
     while todo:
         cur=todo.pop()
-        for path in list(store.records(data).glob('*.json'))+list(data.glob('*.json')):
+        for path in list(store.base(data,'records').rglob('*.json'))+list(data.glob('*.json')):
             if path.name.endswith(('.state.json','.words.json','.request.json')):continue
             try:
                 if json.loads(path.read_text(encoding='utf-8')).get('superseded_by')==cur and path.stem not in out:
@@ -178,7 +178,7 @@ def attach(app,data,state,probe,export,save):
     # Legacy batches can be recovered from their persisted job records.
     def group_map():
         mapping={}
-        for path in list(store.records(data).glob('*.state.json'))+list(data.glob('*.state.json')):
+        for path in list(store.base(data,'records').rglob('*.state.json'))+list(data.glob('*.state.json')):
             try:
                 record=json.loads(path.read_text(encoding='utf-8'))
                 for clip in record.get('clips',[]):
@@ -196,7 +196,7 @@ def attach(app,data,state,probe,export,save):
     def video_files(anchor,base,groups=None):
         """Every finished, not-superseded clip made from the same video as `anchor`."""
         groups=groups or group_map();meta=metadata(anchor,base,groups);files=[]
-        for path in list(store.records(data).glob('*.json'))+list(data.glob('*.json')):
+        for path in list(store.base(data,'records').rglob('*.json'))+list(data.glob('*.json')):
             if path.name.endswith(('.state.json','.words.json','.request.json')):continue
             try:
                 record=read_record(data,path.stem)

@@ -120,7 +120,7 @@ class JobQueue:
         if hasattr(self,'worker'):self.worker.join(timeout=2)
 
 def attach(app,data,state,handlers,resume_make=None):
-    queue=JobQueue(store.records(data)/'jobs.sqlite3',handlers,state,resume_make=resume_make)
+    queue=JobQueue(store.base(data,'records')/'jobs.sqlite3',handlers,state,resume_make=resume_make)
     app.processing_queue=queue
 
     @app.get('/queue')

@@ -16,6 +16,7 @@ migrate() moves them into the folders once at startup (never overwriting).
 import json
 import re
 import shutil
+import time
 from pathlib import Path
 
 FOLDERS = ("sources", "exports", "subtitles", "thumbnails", "records", "cache", "config", "logs")
@@ -28,8 +29,21 @@ def ensure(data):
     return data
 
 
-def folder(data, name):
+DATED = ("sources", "exports", "subtitles", "thumbnails", "records")
+
+
+def base(data, name):
+    """The typed folder itself (for searching across all dates)."""
     path = Path(data) / name
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def folder(data, name, when=None):
+    """Where new files go: data/<type>/<YYYY-MM-DD>/ for dated types."""
+    path = Path(data) / name
+    if name in DATED:
+        path = path / time.strftime("%Y-%m-%d", time.localtime(when))
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -69,9 +83,14 @@ def logs(data):
 def _find(data, filename, folders):
     data = Path(data)
     for name in folders:
-        candidate = data / name / filename
+        root = data / name
+        candidate = root / filename
         if candidate.exists():
             return candidate
+        if root.exists():
+            for found in sorted(root.rglob(filename)):
+                if found.is_file():
+                    return found
     legacy = data / filename
     return legacy  # may not exist; callers check .exists() as before
 
@@ -86,7 +105,7 @@ def media(data, file_id):
         except (ValueError, OSError):
             name = None
         if name:
-            candidate = data / "exports" / name
+            candidate = _find(data, name, ("exports",))
             if candidate.exists():
                 return candidate
     return _find(data, file_id + ".mp4", ("exports", "sources"))
@@ -112,11 +131,12 @@ def slug(title, fallback="clip"):
 def export_path(data, title):
     """Next free ready-to-post filename for a title: name.mp4, name-1.mp4, name-2.mp4..."""
     folder_path = exports(data)
-    base = slug(title)
-    candidate = folder_path / (base + ".mp4")
+    base_name = slug(title)
+    taken = {f.name for f in (Path(data) / "exports").rglob("*.mp4")}
+    candidate = folder_path / (base_name + ".mp4")
     version = 1
-    while candidate.exists():
-        candidate = folder_path / ("%s-%d.mp4" % (base, version))
+    while candidate.name in taken:
+        candidate = folder_path / ("%s-%d.mp4" % (base_name, version))
         version += 1
     return candidate
 
@@ -147,7 +167,7 @@ def _destination(data, path):
     if path.is_dir() and _HEX.match(name):
         return "cache"  # leftover download temp folder
     if suffix == ".mp4":
-        record = Path(data) / "records" / (stem + ".json")
+        record = _find(data, stem + ".json", ("records",))
         legacy_record = Path(data) / (stem + ".json")
         for candidate in (record, legacy_record):
             if candidate.exists():
@@ -170,7 +190,10 @@ def migrate(data):
         target_folder = _destination(data, path)
         if not target_folder:
             continue
-        destination = data / target_folder / path.name
+        if path.name in ("jobs.sqlite3", "youtube-feed.store", "llm.json", "errors.log"):
+            destination = base(data, target_folder) / path.name
+        else:
+            destination = folder(data, target_folder, path.stat().st_mtime) / path.name
         if destination.exists():
             continue
         try:
@@ -178,4 +201,20 @@ def migrate(data):
             moved += 1
         except OSError:
             continue
+    # organise files already sitting flat inside a dated folder
+    for name in DATED:
+        root = data / name
+        if not root.exists():
+            continue
+        for path in sorted(root.iterdir()):
+            if not path.is_file():
+                continue
+            destination = folder(data, name, path.stat().st_mtime) / path.name
+            if destination.exists():
+                continue
+            try:
+                shutil.move(str(path), str(destination))
+                moved += 1
+            except OSError:
+                continue
     return moved

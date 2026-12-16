@@ -129,7 +129,7 @@ def metrics(platform,external):
 
 @contextmanager
 def connect(data):
-    db=sqlite3.connect(store.records(data)/"jobs.sqlite3",timeout=15)
+    db=sqlite3.connect(store.base(data,"records")/"jobs.sqlite3",timeout=15)
     db.row_factory=sqlite3.Row
     try:
         with db:yield db
@@ -283,7 +283,7 @@ def attach(app,data,state,probe):
 
 def duration_preferences(data):
     """Small platform-relative tie breaker after at least six measured posts on a platform."""
-    if not (store.records(data)/"jobs.sqlite3").exists() and not (data/"jobs.sqlite3").exists():return {}
+    if not (store.base(data,"records")/"jobs.sqlite3").exists() and not (data/"jobs.sqlite3").exists():return {}
     by_platform={}
     with connect(data) as db:
         for row in db.execute("SELECT payload,metrics FROM posts WHERE metrics IS NOT NULL"):

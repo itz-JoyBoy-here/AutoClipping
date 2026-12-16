@@ -1,10 +1,10 @@
-import json, tempfile, unittest
+import json, tempfile, time, unittest
 from pathlib import Path
 import store
 
 class StoreTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(); self.data = Path(self.tmp.name); store.ensure(self.data)
+        self.tmp = tempfile.TemporaryDirectory(); self.data = Path(self.tmp.name); store.ensure(self.data); self.today = time.strftime('%Y-%m-%d')
     def tearDown(self): self.tmp.cleanup()
     def test_export_versions(self):
         a = store.export_path(self.data, 'GTA 6 Car Theft Gone Wrong!'); a.write_bytes(b'x')
@@ -12,7 +12,7 @@ class StoreTests(unittest.TestCase):
         c = store.export_path(self.data, 'GTA 6 Car Theft Gone Wrong!')
         self.assertEqual([a.name, b.name, c.name],
                          ['gta-6-car-theft-gone-wrong.mp4', 'gta-6-car-theft-gone-wrong-1.mp4', 'gta-6-car-theft-gone-wrong-2.mp4'])
-        self.assertEqual(a.parent.name, 'exports')
+        self.assertEqual(a.parent.parent.name, 'exports'); self.assertEqual(a.parent.name, self.today)
     def test_media_resolves_export_name(self):
         job = 'a' * 32
         (store.exports(self.data) / 'my-clip.mp4').write_bytes(b'x')
@@ -28,11 +28,11 @@ class StoreTests(unittest.TestCase):
         (self.data / 'weights.json').write_text('{}')
         moved = store.migrate(self.data)
         self.assertEqual(moved, 5)
-        self.assertTrue((self.data / 'exports' / (clip + '.mp4')).exists())
-        self.assertTrue((self.data / 'records' / (clip + '.json')).exists())
-        self.assertTrue((self.data / 'subtitles' / (clip + '.srt')).exists())
-        self.assertTrue((self.data / 'thumbnails' / (clip + '.cover.jpg')).exists())
-        self.assertTrue((self.data / 'sources' / (src + '.mp4')).exists())
+        self.assertTrue((self.data / 'exports' / self.today / (clip + '.mp4')).exists())
+        self.assertTrue((self.data / 'records' / self.today / (clip + '.json')).exists())
+        self.assertTrue((self.data / 'subtitles' / self.today / (clip + '.srt')).exists())
+        self.assertTrue((self.data / 'thumbnails' / self.today / (clip + '.cover.jpg')).exists())
+        self.assertTrue((self.data / 'sources' / self.today / (src + '.mp4')).exists())
         self.assertTrue((self.data / 'weights.json').exists())
     def test_migrate_leftovers(self):
         (self.data / ('d' * 32 + '.package.json')).write_text('{}')
@@ -45,7 +45,7 @@ class StoreTests(unittest.TestCase):
         (self.data / ('e' * 32)).mkdir()
         (self.data / 'models').mkdir()
         store.migrate(self.data)
-        self.assertTrue((self.data / 'records' / ('d' * 32 + '.package.json')).exists())
+        self.assertTrue((self.data / 'records' / self.today / ('d' * 32 + '.package.json')).exists())
         self.assertTrue((self.data / 'config' / 'llm.json').exists())
         self.assertTrue((self.data / 'logs' / 'errors.log').exists())
         self.assertTrue((self.data / 'records' / 'jobs.sqlite3').exists())
@@ -60,3 +60,16 @@ class StoreTests(unittest.TestCase):
         store.migrate(self.data)
         self.assertEqual((store.subtitles(self.data) / 'x.srt').read_text(), 'new')
         self.assertTrue((self.data / 'x.srt').exists())
+
+class DateFolderTests(unittest.TestCase):
+    def test_new_files_go_to_today_and_resolver_finds_old_dates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp); store.ensure(data)
+            today = time.strftime('%Y-%m-%d')
+            self.assertEqual(store.sources(data).name, today)
+            old = data / 'sources' / '2026-12-01'; old.mkdir(parents=True)
+            (old / ('f' * 32 + '.mp4')).write_bytes(b'x')
+            self.assertEqual(store.source(data, 'f' * 32).parent.name, '2026-12-01')
+            flat = data / 'exports' / 'old-clip.mp4'; flat.write_bytes(b'x')
+            store.migrate(data)
+            self.assertTrue((data / 'exports' / today / 'old-clip.mp4').exists())

@@ -117,7 +117,7 @@ def youtube_watchlist(rows):
 
 
 def attach(app, data_dir):
-    path = store.records(data_dir) / "youtube-feed.store"
+    path = store.base(data_dir, "records") / "youtube-feed.store"
     if not path.exists() and (data_dir / "youtube-feed.store").exists():
         path = data_dir / "youtube-feed.store"
     try:

@@ -93,7 +93,7 @@ def text_file(id:str,kind:str):
 def library():
  records=[]
  groups=app.reedit_groups()
- for f in list(store.records(DATA).glob('*.json'))+list(DATA.glob('*.json')):
+ for f in list(store.base(DATA,'records').rglob('*.json'))+list(DATA.glob('*.json')):
   if f.name.endswith(('.state.json','.request.json','.words.json')):continue
   try:
    j=json.loads(f.read_text());result=j.get('result',{})
@@ -214,7 +214,7 @@ def start_export(b,job=None):
    if visible_words:
     (store.subtitles(DATA)/(job+'.vtt')).write_text(subtitles.write_track(subtitles.parse_track((store.subtitles(DATA)/srt).read_text(encoding='utf-8'),allow_overlap=True),'vtt',allow_overlap=True),encoding='utf-8')
    if plan:styling.append_ass(store.subtitles(DATA)/ass,plan,dur)
-   fc=g2+f';[base]ass=filename=subtitles/{ass}[v]'
+   fc=g2+f";[base]ass=filename={(store.subtitles(DATA)/ass).relative_to(DATA).as_posix()}[v]"
    audio_source='[0:a]'
    has_audio=(plan.has_audio if plan else styling.source_info(src)[1]) if spans or effect_cues else False
    if spans and has_audio:
@@ -923,12 +923,12 @@ def resume_make(job:str):
   record=state.get(job,{})
   while record.get('resumed_as') and record['resumed_as'] in state:
    next_job=record['resumed_as']
-   if state[next_job].get('status')!='error' or not (store.records(DATA)/(next_job+'.resume.json')).is_file():break
+   if state[next_job].get('status')!='error' or not store._find(DATA,next_job+'.resume.json',('records',)).is_file():break
    job=next_job;record=state[job]
   successor=record.get('resumed_as')
   if successor and state.get(successor,{}).get('status') in ('running','done'):
    return {'job':successor}
-  path=(store.records(DATA)/(job+'.resume.json')) if len(job)==32 and job.isalnum() else None
+  path=store._find(DATA,job+'.resume.json',('records',)) if len(job)==32 and job.isalnum() else None
   if record.get('status')!='error' or not path or not path.is_file():
    raise HTTPException(409,'No interrupted analysis checkpoint is available.')
   previous=json.loads(path.read_text(encoding='utf-8'))
@@ -941,7 +941,7 @@ def resume_make(job:str):
 @app.get('/make/{job}')
 def make_status(job:str):
  if job not in state:raise HTTPException(404,'Job unavailable after restart. Please retry.')
- return {**report.note_job_error(state[job]),'can_resume':state[job].get('status')=='error' and (store.records(DATA)/(job+'.resume.json')).is_file()}
+ return {**report.note_job_error(state[job]),'can_resume':state[job].get('status')=='error' and store._find(DATA,job+'.resume.json',('records',)).is_file()}
 @app.get('/status/{id}')
 def status(id:str):return report.note_job_error(state.get(id,{'status':'error','error':'Server restarted. Paste the link again to retry.'}))
 

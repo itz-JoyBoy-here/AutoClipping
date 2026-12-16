@@ -67,7 +67,7 @@ def attach(app,DATA,state,probe):
             state[job]=record
             temp=store.records(DATA)/(job+'.state.tmp');temp.write_text(json.dumps(record),encoding='utf-8');temp.replace(store.records(DATA)/(job+'.state.json'))
     # Completed work survives a restart; active work reports interruption.
-    for f in list(store.records(DATA).glob('*.state.json'))+list(DATA.glob('*.state.json')):
+    for f in list(store.base(DATA,'records').rglob('*.state.json'))+list(DATA.glob('*.state.json')):
         try:
             record=json.loads(f.read_text(encoding='utf-8'));job=f.name.split('.')[0]
             if record.get('status') in ('running','queued'):
@@ -82,7 +82,7 @@ def attach(app,DATA,state,probe):
     def download(url,job,height=DEFAULT_SOURCE_HEIGHT,window=None):
         height=source_height(height)
         # Reuse only this app's own import cache, and only if it was fetched at this quality or better (old caches were 720p).
-        for f in list(store.records(DATA).glob('*.request.json'))+list(DATA.glob('*.request.json')):
+        for f in list(store.base(DATA,'records').rglob('*.request.json'))+list(DATA.glob('*.request.json')):
             try:
                 rec=json.loads(f.read_text())
                 if rec.get('url')==url and rec.get('height',720)>=height and rec.get('window')==(list(window) if window else None):

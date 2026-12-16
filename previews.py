@@ -14,7 +14,7 @@ def prepare(url,job,data,probe,publish):
         publish({'preview_status':'ready' if len(frames)>=4 else 'loading','preview_frames':list(frames),'preview_meta':meta})
     # Own source cache enables full-resolution previews without a new download.
     cached=None
-    for f in list(store.records(data).glob('*.request.json'))+list(data.glob('*.request.json')):
+    for f in list(store.base(data,'records').rglob('*.request.json'))+list(data.glob('*.request.json')):
         try:
             if json.loads(f.read_text()).get('url')==url:
                 p=store.source(data,f.name.split('.')[0])
