@@ -116,7 +116,12 @@ def library_debug():
   except Exception as e:
    counts['errors']+=1
    if len(examples)<5:examples.append({'id':f.stem,'error':str(e)})
- return {'data':str(DATA),'counts':counts,'examples':examples,
+ try:
+  lib=library();lib_info={'library_count':len(lib)}
+  json.dumps(lib,allow_nan=False)
+ except Exception as e:
+  lib_info={'library_error':type(e).__name__+': '+str(e)}
+ return {'data':str(DATA),'counts':counts,'examples':examples,**lib_info,
          'exports':len(list((DATA/'exports').rglob('*.mp4'))) if (DATA/'exports').exists() else 0}
 @app.get('/library')
 def library():
