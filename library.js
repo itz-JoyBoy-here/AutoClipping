@@ -97,6 +97,31 @@
     $('lib-delete').onclick = () => remove(picked().map(idOf).filter(Boolean), '');
     new MutationObserver(() => { decorate(); refreshCount(); }).observe(lib, { childList: true });
     decorate();
+    // Self-heal: if the main library render failed silently, fetch and render here.
+    setTimeout(async () => {
+      if (lib.querySelector('.clip-card')) return;
+      try {
+        const clips = await (await fetch('/library')).json();
+        if (!Array.isArray(clips) || !clips.length) return;
+        const badge = $('library-count'); if (badge) badge.textContent = clips.length;
+        lib.replaceChildren();
+        for (const clip of clips) {
+          const card = document.createElement('article'); card.className = 'clip-card';
+          const video = document.createElement('video'); video.src = '/media/' + clip.id; video.controls = true; video.preload = 'metadata';
+          const title = document.createElement('h3'); title.textContent = clip.title || 'Clip';
+          const links = document.createElement('div'); links.className = 'card-links';
+          const openEd = document.createElement('button'); openEd.textContent = '✎ Open in Editor';
+          openEd.onclick = () => { if (window.openInEditor) window.openInEditor(clip.id); };
+          const dl = document.createElement('a'); dl.href = '/media/' + clip.id; dl.textContent = '↓ MP4';
+          links.append(openEd, dl);
+          card.append(video, title, links);
+          lib.append(card);
+        }
+        decorate();
+      } catch (e) {
+        const msg = $('lib-msg'); if (msg) msg.textContent = 'Could not load clips: ' + e.message;
+      }
+    }, 2500);
   }
   if (document.readyState === 'complete') setTimeout(init, 500);
   else window.addEventListener('load', () => setTimeout(init, 500));
