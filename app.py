@@ -90,45 +90,12 @@ def text_file(id:str,kind:str):
  p=store.subtitle(DATA,id,kind)
  if not p.exists():raise HTTPException(404)
  return FileResponse(p,filename='neonclipping-'+id+'.'+kind)
-@app.post('/clips/{id}/rename')
-def rename_clip(id:str,b:dict):
- if not id.isalnum():raise HTTPException(400,'Invalid clip.')
- try:return store.rename_clip(DATA,id,str(b.get('title') or ''))
- except ValueError as e:raise HTTPException(400,str(e))
- except FileNotFoundError:raise HTTPException(404,'Clip not found.')
-@app.get('/library/debug')
-def library_debug():
- counts={'records':0,'done':0,'superseded':0,'media_found':0,'media_missing':0,'errors':0}
- examples=[]
- for f in list(store.base(DATA,'records').rglob('*.json'))+list(DATA.glob('*.json')):
-  if f.name.endswith(('.state.json','.request.json','.words.json','.package.json','.source.json')):continue
-  counts['records']+=1
-  try:
-   j=json.loads(f.read_text());result=j.get('result',{})
-   if result.get('status')!='done':continue
-   counts['done']+=1
-   if j.get('superseded_by'):counts['superseded']+=1;continue
-   found=store.media(DATA,f.stem)
-   if found.exists():counts['media_found']+=1
-   else:
-    counts['media_missing']+=1
-    if len(examples)<5:examples.append({'id':f.stem,'title':j.get('settings',{}).get('title'),'export_name':result.get('export_name'),'looked_for':str(found)})
-  except Exception as e:
-   counts['errors']+=1
-   if len(examples)<5:examples.append({'id':f.stem,'error':str(e)})
- try:
-  lib=library();lib_info={'library_count':len(lib)}
-  json.dumps(lib,allow_nan=False)
- except Exception as e:
-  lib_info={'library_error':type(e).__name__+': '+str(e)}
- return {'data':str(DATA),'counts':counts,'examples':examples,**lib_info,
-         'exports':len(list((DATA/'exports').rglob('*.mp4'))) if (DATA/'exports').exists() else 0}
 @app.get('/library')
 def library():
  records=[]
  groups=app.reedit_groups()
  for f in list(store.base(DATA,'records').rglob('*.json'))+list(DATA.glob('*.json')):
-  if f.name.endswith(('.state.json','.request.json','.words.json','.package.json','.source.json')):continue
+  if f.name.endswith(('.state.json','.request.json','.words.json')):continue
   try:
    j=json.loads(f.read_text());result=j.get('result',{})
    if result.get('status')=='done' and not j.get('superseded_by') and store.media(DATA,f.stem).exists():
@@ -139,7 +106,7 @@ def library():
       sc_=min(99,round(100*learn.score(st_['features'],{k:float(wt_.get(k,learn.DEFAULT[k])) for k in learn.FEATURES})))
      except Exception:sc_=None
     records.append({'score':sc_,'score_parts':st_.get('viral_parts') or {},'id':f.stem,'title':j.get('settings',{}).get('title') or 'NeonClipping clip','created':f.stat().st_mtime,'meta':result.get('meta',{}),'settings':j.get('settings',{}),'srt':bool(result.get('srt')) and store.subtitle(DATA,f.stem,'srt').exists(),**app.reedit_metadata(f.stem,j,groups)})
-  except Exception:pass
+  except (ValueError,OSError):pass
  return sorted(records,key=lambda j:j['created'],reverse=True)
 
 def source_range(b):

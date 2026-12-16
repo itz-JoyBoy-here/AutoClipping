@@ -189,7 +189,7 @@ def attach(app,data,state,probe,export,save):
         return mapping
 
     def metadata(file,record,groups=None):
-        settings=record.get('settings',{});legacy=(groups or group_map()).get(file,{})
+        settings=record['settings'];legacy=(groups or group_map()).get(file,{})
         return {'batch_id':settings.get('batch_id') or legacy.get('batch_id') or record.get('source'),
                 'source_url':settings.get('source_url') or legacy.get('source_url','')}
 

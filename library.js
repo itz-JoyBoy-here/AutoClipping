@@ -97,22 +97,6 @@
     $('lib-delete').onclick = () => remove(picked().map(idOf).filter(Boolean), '');
     new MutationObserver(() => { decorate(); refreshCount(); }).observe(lib, { childList: true });
     decorate();
-    // Self-heal: retry the original full-featured render; surface any error.
-    setTimeout(async () => {
-      if (lib.querySelector('.clip-card')) return;
-      try {
-        if (window.refreshLibrary) await window.refreshLibrary();
-        if (!lib.querySelector('.clip-card')) {
-          const clips = await (await fetch('/library')).json();
-          const msg = $('lib-msg');
-          if (msg) msg.textContent = Array.isArray(clips) && clips.length
-            ? 'Server has ' + clips.length + ' clips but cards failed to render. Please screenshot this.'
-            : '';
-        }
-      } catch (e) {
-        const msg = $('lib-msg'); if (msg) msg.textContent = 'Could not load clips: ' + e.message;
-      }
-    }, 2500);
   }
   if (document.readyState === 'complete') setTimeout(init, 500);
   else window.addEventListener('load', () => setTimeout(init, 500));
