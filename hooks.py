@@ -1,7 +1,9 @@
-"""Readable opening headings on bright gameplay, blur and facecam layouts."""
+import math
+import re
 import math
 import camfx
-KEYS=('hook_duration','hook_background','hook_enabled','fade_inout','hook_style')+camfx.KEYS
+KEYS=('hook_duration','hook_background','hook_enabled','fade_inout','hook_style','hook_size','hook_font','hook_color')+camfx.KEYS
+FONTS=('Arial','Arial Black','Impact','Verdana','Georgia','Nirmala UI','DejaVu Sans','Liberation Sans')
 STYLES=('impact','neon','banner','box')
 DEFAULT_STYLE='impact'
 def style(body):
@@ -48,12 +50,28 @@ def enabled(body):
     if not isinstance(value,bool):raise ValueError('Opening heading must be on or off.')
     return value
 def settings(body):
-    value=body.get('hook_duration',8);duration=float(8 if value in (None,'') else value)
+    value=body.get('hook_duration',4);duration=float(4 if value in (None,'') else value)
     if not math.isfinite(duration) or not 2<=duration<=60:raise ValueError('Hook duration must be 2–60 seconds.')
     enabled(body);fade_on(body);style(body);camfx.settings(body)
     background=body.get('hook_background',True)
     if not isinstance(background,bool):raise ValueError('Hook background must be on or off.')
+    size_pct(body);font(body);color(body)
     return duration,background
+
+def size_pct(body):
+    value=body.get('hook_size',100);pct=float(100 if value in (None,'') else value)
+    if not math.isfinite(pct) or not 40<=pct<=160:raise ValueError('Heading size must be 40-160%.')
+    return pct
+def font(body):
+    value=str(body.get('hook_font') or '')
+    if value and value not in FONTS:raise ValueError('Choose a heading font.')
+    return value
+def color(body):
+    value=str(body.get('hook_color') or '')
+    if value and not re.fullmatch(r'#[0-9a-fA-F]{6}',value):raise ValueError('Heading colour must look like #ffffff.')
+    return value
+def _ass_color(hex_color):
+    return '&H00'+hex_color[5:7]+hex_color[3:5]+hex_color[1:3]+'&'
 
 def events(lines,width,height,y,scale,body):
     """ASS background + text, separate layers; no alteration of the source footage."""
@@ -61,8 +79,8 @@ def events(lines,width,height,y,scale,body):
     if not enabled(body):return []
     duration,background=settings(body)
     look=style(body)
-    if look!='box':return _styled(lines,width,height,y,scale,duration,look,BS,stamp,safe)
-    size=round((78 if len(lines)==1 else 72 if len(lines)==2 else 66)*scale)
+    if look!='box':return _styled(lines,width,height,y,scale,duration,look,BS,stamp,safe,body)
+    size=round((78 if len(lines)==1 else 72 if len(lines)==2 else 66)*scale*size_pct(body)/100)
     pad=max(8,round(26*scale));line_height=round(size*1.22)
     box_w=min(round(width*.94),round(max(len(line) for line in lines)*size*.67)+pad*2)
     box_h=line_height*len(lines)+pad*2
@@ -73,15 +91,17 @@ def events(lines,width,height,y,scale,body):
         tags='{'+BS+f'an7{BS}pos({x},{y}){BS}bord0{BS}shad0{BS}1c&H000000&{BS}1a&H20&{BS}p1'+'}'
         result.append(f'Dialogue: 2,0:00:00.00,{end},Main,,0,0,0,,{tags}{shape}')
     text=(BS+'N').join(safe(line).upper() for line in lines)
-    tags='{'+BS+f'an8{BS}pos({width//2},{y+pad}){BS}fs{size}{BS}b1{BS}c&H00FFFFFF&{BS}3c&H00000000&{BS}bord2{BS}shad0{BS}fad(120,180)'+'}'
+    _fn=(BS+'fn'+font(body)) if font(body) else '';_col=_ass_color(color(body)) if color(body) else '&H00FFFFFF&'
+    tags='{'+BS+f'an8{BS}pos({width//2},{y+pad}){BS}fs{size}{_fn}{BS}b1{BS}c{_col}{BS}3c&H00000000&{BS}bord2{BS}shad0{BS}fad(120,180)'+'}'
     result.append(f'Dialogue: 3,0:00:00.00,{end},Main,,0,0,0,,{tags}{text}')
     return result
 
-def _styled(lines,width,height,y,scale,duration,look,BS,stamp,safe):
+def _styled(lines,width,height,y,scale,duration,look,BS,stamp,safe,body=None):
+    body=body or {}
     """Impact / neon / banner headings: big bold text, one accent word, pop-in, optional glow or colour bar."""
     PINK,CYAN,LIME,YELLOW,WHITE,BLACK='&H00A54BFF&','&H00F7E858&','&H0058FBD4&','&H0000E5FF&','&H00FFFFFF&','&H00000000&'
     accent={'impact':YELLOW,'neon':LIME,'banner':LIME}[look]
-    size=round(({1:100,2:92}.get(len(lines),80))*scale)
+    size=round(({1:84,2:78}.get(len(lines),68))*scale*size_pct(body)/100)
     line_h=round(size*1.14);pad=max(8,round(24*scale))
     key=keyword(lines)
     rows=[]
@@ -105,7 +125,8 @@ def _styled(lines,width,height,y,scale,duration,look,BS,stamp,safe):
     outline=({'impact':BLACK,'neon':CYAN,'banner':BLACK})[look]
     bord=round(({'impact':8,'neon':3,'banner':6})[look]*scale)
     shadow=round(4*scale) if look!='neon' else 0
-    main='{'+BS+f'an8{BS}pos({x},{y_top}){BS}fs{size}{BS}b1{BS}1c{WHITE}{BS}3c{outline}{BS}bord{bord}{BS}shad{shadow}{BS}4c&H80000000&'+pop+BS+'fad(60,180)'+'}'+text
+    _fn=(BS+'fn'+font(body)) if font(body) else '';_main_col=_ass_color(color(body)) if color(body) else WHITE
+    main='{'+BS+f'an8{BS}pos({x},{y_top}){BS}fs{size}{_fn}{BS}b1{BS}1c{_main_col}{BS}3c{outline}{BS}bord{bord}{BS}shad{shadow}{BS}4c&H80000000&'+pop+BS+'fad(60,180)'+'}'+text
     out.append(f'Dialogue: 3,0:00:00.00,{end},Main,,0,0,0,,'+main)
     if look=='impact':
         bw=round(min(width*.5,max(160*scale,longest*size*.33)));bh=max(6,round(10*scale))

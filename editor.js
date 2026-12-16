@@ -88,7 +88,7 @@
     sec.id = 'clip-editor-view'; sec.hidden = true;
     sec.innerHTML = '<section class="library-heading"><h2>Clip editor</h2><span class="ed-note" id="ed-note" role="status"></span></section>' +
       '<div class="ed-grid"><aside class="ed-list panel"><button type="button" class="mini-btn" id="ed-sort">Sort: newest</button><div id="ed-list"></div></aside>' +
-      '<div class="ed-center panel"><div class="ed-stage" id="ed-stage"><canvas id="ed-canvas" width="540" height="960"></canvas><div class="ed-safe" id="ed-safe" hidden></div><div class="ed-cap" id="ed-cap" title="Drag up or down to move the captions"></div></div>' +
+      '<div class="ed-center panel"><div class="ed-stage" id="ed-stage"><canvas id="ed-canvas" width="540" height="960"></canvas><div class="ed-safe" id="ed-safe" hidden></div><div class="ed-hook" id="ed-hook"></div><div class="ed-cap" id="ed-cap" title="Drag up or down to move the captions"></div></div>' +
       '<div class="ed-bar"><button class="mini-btn primary" id="ed-play" aria-label="Play or pause">▶</button><span id="ed-clock" class="muted">0:00.0 / 0:00.0</span><button class="mini-btn" id="ed-undo" disabled>↶</button><button class="mini-btn" id="ed-redo" disabled>↷</button>' +
       '<label class="ed-chk"><input type="checkbox" id="ed-safe-on"> Safe area</label></div></div>' +
       '<div class="ed-side panel"><div class="ed-tabs" id="ed-tabs"></div><div class="ed-pane" id="ed-pane"></div>' +
@@ -164,7 +164,7 @@
       caption_style: STYLES[s.caption_style] ? s.caption_style : 'karaoke', captions: s.captions !== false, caption_y: s.caption_y || 1450, layout: s.layout || 'stack', aspect: s.aspect || 'vertical',
       resolution: Number(s.resolution || 1080), fps: Number(s.fps || 30), voice_volume: s.voice_volume == null ? 1 : Number(s.voice_volume), caption_font: s.caption_font || '', caption_size: s.caption_size || '',
       caption_color: s.caption_color || '', caption_active: s.caption_active || '', caption_outline: s.caption_outline || '', caption_max_words: s.caption_max_words || '',
-      hook: s.hook || '', hook_enabled: s.hook_enabled !== false, hook_style: s.hook_style || 'impact', fade_inout: !!s.fade_inout, top: Number(s.top || 0.32),
+      hook: s.hook || '', hook_enabled: s.hook_enabled !== false, hook_style: s.hook_style || 'impact', hook_size: Number(s.hook_size || 100), hook_font: s.hook_font || '', hook_color: s.hook_color || '', hook_duration: Number(s.hook_duration || 4), hook_background: s.hook_background !== false, fade_inout: !!s.fade_inout, top: Number(s.top || 0.32),
       cam: s.cam || { x: 0, y: 0, w: .3, h: .3 }, game: s.game || { x: 0, y: 0, w: 1, h: 1 },
       cam_brightness: s.cam_brightness == null ? 0 : s.cam_brightness, cam_contrast: s.cam_contrast == null ? 1 : s.cam_contrast, cam_saturation: s.cam_saturation == null ? 1 : s.cam_saturation, cam_clarity: s.cam_clarity == null ? 0 : s.cam_clarity,
       censor_mode: s.censor_mode || 'off', censor_words: s.censor_words || '', clip_progress: s.clip_progress === true, loop_end: s.loop_end === true,
@@ -229,7 +229,17 @@
       else if (L === 'circle') { cover(ctx, v, game, 0, 0, W, H); const d = W * .46, cy = H - d / 2 - 90; ctx.save(); ctx.beginPath(); ctx.arc(W / 2, cy, d / 2, 0, 7); ctx.clip(); cover(ctx, v, cam, W / 2 - d / 2, cy - d / 2, d, d); ctx.restore(); ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(W / 2, cy, d / 2, 0, 7); ctx.stroke(); }
       else { cover(ctx, v, game, 0, 0, W, H); const w = W * .4, h = Math.min(H * .3, w * ar), m = 24, x = L.endsWith('r') ? W - w - m : m, y = L.startsWith('pip_t') ? m + 120 : H - h - m - 120; cover(ctx, v, cam, x, y, w, h); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeRect(x, y, w, h); }
     }
-    drawCaption(); markPlayhead();
+    drawCaption(); drawHook(); markPlayhead();
+  }
+  function drawHook() {
+    const el = $('ed-hook'); if (!el || !st) return;
+    const show = st.hook_enabled && st.hook && st.hook.trim() && vt < (st.hook_duration || 4);
+    el.style.display = show ? '' : 'none'; if (!show) return;
+    el.textContent = st.hook.trim().toUpperCase();
+    el.style.fontSize = (1.05 * (st.hook_size || 100) / 100) + 'em';
+    el.style.fontFamily = st.hook_font ? '"' + st.hook_font + '",sans-serif' : '';
+    el.style.color = st.hook_color || '#fff';
+    el.className = 'ed-hook hook-' + (st.hook_style || 'impact') + (st.hook_background === false ? ' no-bg' : '');
   }
   function drawCaption() {
     const cap = $('ed-cap'); if (!st.captions || tab === 'framing') { cap.innerHTML = ''; cap.style.display = 'none'; return; }
@@ -409,9 +419,16 @@
         '<label class="ed-chk"><input type="checkbox" data-key="loop_end"' + (st.loop_end ? ' checked' : '') + '> Blend the ending into the opening frame</label>' +
         '<h4>Censor spoken words</h4><div class="ed-row">' + [['off','Off'],['mute','Mute'],['bleep','Bleep'],['bar','Mute + bar'],['blur','Mute + blur']].map(([value,label]) => chip('data-censor="' + value + '"',label,(st.censor_mode || 'off') === value)).join('') + '</div>' +
         '<label>Words to censor<input type="text" data-key="censor_words" maxlength="1000" placeholder="Separate words with commas" value="' + esc(st.censor_words) + '"></label>' +
-        '<h4>Heading</h4><label class="ed-chk"><input type="checkbox" data-key="hook_enabled"' + (st.hook_enabled ? ' checked' : '') + '> Opening heading</label>' +
+        '<h4>Opening heading (first seconds)</h4><label class="ed-chk"><input type="checkbox" data-key="hook_enabled"' + (st.hook_enabled ? ' checked' : '') + '> Show opening heading</label>' +
         '<input type="text" data-key="hook" maxlength="65" value="' + esc(st.hook) + '" placeholder="Opening line" class="ed-text">' +
         '<div class="ed-row">' + HOOKS.map(([k, n]) => chip('data-hook="' + k + '"', n, st.hook_style === k)).join('') + '</div>' +
+        '<label>Heading size <span class="muted">' + (st.hook_size || 100) + '%</span><input type="range" min="40" max="160" step="5" data-key="hook_size" value="' + (st.hook_size || 100) + '"></label>' +
+        '<label>Show for <span class="muted">' + (st.hook_duration || 4) + 's</span><input type="range" min="2" max="30" step="1" data-key="hook_duration" value="' + (st.hook_duration || 4) + '"></label>' +
+        '<div class="ed-row">' + FONTS.map(f => chip('data-hookfont="' + f + '"', f, st.hook_font === f)).join('') + '</div>' +
+        '<div class="ed-row"><span class="muted">Heading colour</span>' + COLORS.map(c => '<button type="button" class="ed-swatch' + ((st.hook_color || '').toUpperCase() === c ? ' on' : '') + '" data-color="hook_color:' + c + '" style="background:' + c + '" title="' + c + '"></button>').join('') +
+        '<input type="color" class="ed-cp" data-key="hook_color" value="' + (st.hook_color || '#FFFFFF') + '" title="Any colour"></div>' +
+        '<label class="ed-chk"><input type="checkbox" data-key="hook_background"' + (st.hook_background !== false ? ' checked' : '') + '> Heading background (box/banner)</label>' +
+        '<div class="ed-row"><button type="button" class="mini-btn" data-hook-reset="1">Reset heading</button><button type="button" class="mini-btn" data-hook-delete="1">Delete heading</button></div>' +
         '<h4>Camera look</h4><div class="ed-row">' + LOOKS.map(([n, b, c, s, k]) => chip('data-look="' + [b, c, s, k].join(',') + '"', n, st.cam_brightness === b && st.cam_contrast === c && st.cam_saturation === s && st.cam_clarity === k)).join('') + '</div>';
     }
   }
@@ -467,6 +484,9 @@
     });
     else if (q('#ed-brand-save')) saveCaptionProfile();
     else if ((b = q('[data-hook]'))) commit(() => { st.hook_style = b.dataset.hook; });
+    else if ((b = q('[data-hookfont]'))) commit(() => { st.hook_font = st.hook_font === b.dataset.hookfont ? '' : b.dataset.hookfont; });
+    else if (q('[data-hook-delete]')) commit(() => { st.hook = ''; st.hook_enabled = false; });
+    else if (q('[data-hook-reset]')) commit(() => { st.hook_enabled = true; st.hook_style = 'impact'; st.hook_size = 100; st.hook_font = ''; st.hook_color = ''; st.hook_duration = 4; st.hook_background = true; });
     else if ((b = q('[data-look]'))) commit(() => { const [br, co, sa, cl] = b.dataset.look.split(',').map(Number); st.cam_brightness = br; st.cam_contrast = co; st.cam_saturation = sa; st.cam_clarity = cl; });
     else if ((b = q('[data-pa]'))) pieceAction(b.dataset.pa);
     else if ((b = q('[data-seek]'))) seekTo(Number(b.dataset.seek));
@@ -485,7 +505,7 @@
     }
     if (t.matches('#ed-words [data-word]')) { const i = Number(t.dataset.word), text = t.value.trim(); if (!text) commit(() => { st.words.splice(i, 1); }); else if (text !== st.words[i].text) { const old = st.words[i].text; commit(() => { st.words[i].text = text; }); askAlways(old, text); } return; }
     const key = t.dataset && t.dataset.key; if (!key) return;
-    const value = t.type === 'checkbox' ? t.checked : (t.type === 'color' ? t.value.toUpperCase() : t.value); if (st[key] === value) return; commit(() => { st[key] = value; });
+    const value = t.type === 'checkbox' ? t.checked : (t.type === 'color' ? t.value.toUpperCase() : (t.type === 'range' ? Number(t.value) : t.value)); if (st[key] === value) return; commit(() => { st[key] = value; });
   }
 
   // ---------- your words (glossary): fix a word once, every future caption, hook and title spells it right
@@ -573,7 +593,7 @@
   async function exportNow() {
     if (!st || !dirty()) return;
     const scope = (document.querySelector('input[name=ed-scope]:checked') || {}).value || 'one', changes = {};
-    ['caption_style', 'captions', 'caption_y', 'voice_volume', 'caption_font', 'caption_size', 'caption_color', 'caption_active', 'caption_outline', 'caption_max_words', 'resolution', 'fps', 'layout', 'aspect', 'hook', 'hook_enabled', 'hook_style', 'fade_inout', 'top', 'cam', 'game', 'cam_brightness', 'cam_contrast', 'cam_saturation', 'cam_clarity', 'censor_mode', 'censor_words', 'clip_progress', 'loop_end'].forEach(k => { changes[k] = st[k]; });
+    ['caption_style', 'captions', 'caption_y', 'voice_volume', 'caption_font', 'caption_size', 'caption_color', 'caption_active', 'caption_outline', 'caption_max_words', 'resolution', 'fps', 'layout', 'aspect', 'hook', 'hook_enabled', 'hook_style', 'hook_size', 'hook_font', 'hook_color', 'hook_duration', 'hook_background', 'fade_inout', 'top', 'cam', 'game', 'cam_brightness', 'cam_contrast', 'cam_saturation', 'cam_clarity', 'censor_mode', 'censor_words', 'clip_progress', 'loop_end'].forEach(k => { changes[k] = st[k]; });
     const body = { file, scope, changes }, o = JSON.parse(original);
     const cut = JSON.stringify(o.pieces) !== JSON.stringify(st.pieces);
     const cues = (st.effect_cues || []).filter(cue => cue.at < length());

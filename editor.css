@@ -95,3 +95,8 @@ html body .ed-fixask .mini-btn.hot,html body .ed-gloss-add .mini-btn{background:
   .ed-center{position:static}
   .ed-stage{max-height:50vh}
 }
+.ed-hook{position:absolute;left:5%;right:5%;top:32%;transform:translateY(-50%);text-align:center;font-weight:900;line-height:1.15;color:#fff;text-shadow:2px 2px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;pointer-events:none;z-index:3}
+.ed-hook.hook-box:not(.no-bg){background:rgba(0,0,0,.88);border-radius:14px;padding:10px}
+.ed-hook.hook-banner:not(.no-bg){background:rgba(255,61,158,.9);border-radius:14px;padding:10px}
+.ed-hook.hook-neon{text-shadow:0 0 12px #ff3d9e,0 0 4px #58e8f7}
+.ed-hook.hook-impact{border-bottom:4px solid #ff3d9e;padding-bottom:6px}

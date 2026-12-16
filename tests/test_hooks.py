@@ -3,12 +3,12 @@ import tempfile
 import unittest
 import captions,hooks
 class HookHeadings(unittest.TestCase):
-    def test_heading_lasts_eight_seconds_and_has_separate_black_backing(self):
+    def test_heading_lasts_four_seconds_and_has_separate_black_backing(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp);captions.write([],'gta',p,'hook','THE PLAN WENT WRONG',width=1080,height=1920,appearance={'hook_style':'box'})
             text=(p/'hook.ass').read_text(encoding='utf-8')
-            self.assertIn('Dialogue: 2,0:00:00.00,0:00:08.00',text)
-            self.assertIn('Dialogue: 3,0:00:00.00,0:00:08.00',text)
+            self.assertIn('Dialogue: 2,0:00:00.00,0:00:04.00',text)
+            self.assertIn('Dialogue: 3,0:00:00.00,0:00:04.00',text)
             self.assertIn('\\1c&H000000&',text)
     def test_duration_and_background_are_explicit(self):
         self.assertEqual(hooks.settings({'hook_duration':12,'hook_background':False}),(12,False))
@@ -48,3 +48,19 @@ class RoundedBoxes(unittest.TestCase):
         for look in ('box', 'banner', 'impact'):
             text = chr(10).join(hooks.events(['TWO WORDS'], 1080, 1920, 300, 1, {'hook_style': look}))
             self.assertIn(' b ', text, look)
+
+
+class HeadingControlsTests(unittest.TestCase):
+    def test_size_font_colour_apply(self):
+        ev = hooks.events(['2 SAAL PAHLE KI', 'KAHAANI'], 1080, 1920, 620, 1.0,
+                          {'hook_size': 60, 'hook_font': 'Impact', 'hook_color': '#ffcc00', 'hook_duration': 5})
+        joined = '\n'.join(ev)
+        self.assertIn('\\fnImpact', joined)
+        self.assertIn('0:00:05.00', joined)
+        self.assertIn('\\fs47', joined)  # 78 * 60%
+    def test_delete_means_no_heading(self):
+        self.assertEqual(hooks.events(['X'], 1080, 1920, 620, 1.0, {'hook_enabled': False}), [])
+    def test_bad_values_rejected(self):
+        for body in ({'hook_size': 10}, {'hook_font': 'Comic Sans'}, {'hook_color': 'red'}):
+            with self.assertRaises(ValueError):
+                hooks.settings(body)
