@@ -60,7 +60,9 @@ class KeyDialog(unittest.TestCase):
         # file (the 2026-12-09 "no Muse card" report). Guard the bump.
         html = _read('index.html')
         self.assertIn('/assets/modes.js?v=20261209-fix5', html)
-        self.assertIn('/assets/app.js?v=20261209-fix4', html)
+        self.assertIn('/assets/app.js?v=20261216-editor1', html)
+        self.assertIn('/assets/editor.js?v=20261216-editor1', html)
+        self.assertIn('/assets/editor.css?v=20261216-heading1', html)
         self.assertNotIn('modes.js?v=20261124-r6', html)
         self.assertNotIn('modes.js?v=20261209-fix4', html)
         self.assertNotIn('app.js?v=20261124-fix2', html)
