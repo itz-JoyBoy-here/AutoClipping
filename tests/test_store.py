@@ -145,3 +145,19 @@ class RenameClipTests(unittest.TestCase):
             payload = _json.loads(rec.read_text())
             self.assertEqual(payload["settings"]["title"], "Lucia mom discovers a scam")
             self.assertEqual(store.media(data, "abc123").name, "lucia_mom_discovers_a_scam.mp4")
+
+
+class RelinkTests(unittest.TestCase):
+    def test_media_finds_renamed_export_by_title(self):
+        import json as _json
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            exp = store.exports(data) / "lucia_mom_discovers_a_scam.mp4"
+            exp.write_bytes(b"v")
+            rec = store.records(data) / "abc123.json"
+            rec.write_text(_json.dumps({"settings": {"title": "Lucia mom discovers a scam"},
+                                         "result": {"status": "done", "export_name": "abc123.mp4"}}))
+            self.assertEqual(store.media(data, "abc123").name, exp.name)
+            store.relink_exports(data)
+            payload = _json.loads(rec.read_text())
+            self.assertEqual(payload["result"]["export_name"], exp.name)

@@ -105,10 +105,27 @@ def media(data, file_id):
         except (ValueError, OSError):
             name = None
         if name:
-            candidate = _find(data, name, ("exports",))
+            candidate = _find(data, Path(str(name)).name, ("exports",))
             if candidate.exists():
                 return candidate
-    return _find(data, file_id + ".mp4", ("exports", "sources"))
+    found = _find(data, file_id + ".mp4", ("exports", "sources"))
+    if found.exists():
+        return found
+    # last resort: the export was renamed to the clip title but the record
+    # still names the old file — find it by title slug
+    if record.exists():
+        try:
+            title = (json.loads(record.read_text(encoding="utf-8")).get("settings") or {}).get("title")
+        except (ValueError, OSError):
+            title = None
+        if title:
+            stem = slug(title)
+            exports_root = data / "exports"
+            if exports_root.exists():
+                for candidate in sorted(exports_root.rglob(stem + "*.mp4")):
+                    if candidate.stem == stem or candidate.stem.startswith(stem + "_"):
+                        return candidate
+    return found
 
 
 def source(data, file_id):
@@ -327,6 +344,7 @@ def migrate(data):
     moved += rename_sources(data)
     moved += underscore_names(data)
     moved += rename_sidecars(data)
+    moved += relink_exports(data)
     return moved
 
 
@@ -496,3 +514,34 @@ def rename_clip(data, file_id, title):
     settings["title"] = title
     record.write_text(json.dumps(payload), encoding="utf-8")
     return {"title": title, "export_name": result.get("export_name"), "moved": moved}
+
+
+def relink_exports(data):
+    """Point done records at their export file when the name drifted
+    (renamed to title, moved to a date folder, path stored instead of name)."""
+    data = Path(data)
+    fixed = 0
+    records_root = data / "records"
+    if not records_root.exists():
+        return 0
+    for record_path in sorted(records_root.rglob("*.json")):
+        if record_path.name.endswith((".state.json", ".request.json", ".resume.json", ".words.json", ".package.json", ".source.json")):
+            continue
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            continue
+        result = record.get("result") or {}
+        if result.get("status") != "done":
+            continue
+        found = media(data, record_path.stem)
+        if found.exists() and result.get("export_name") != found.name:
+            result["export_name"] = found.name
+            result["export_path"] = str(found)
+            record["result"] = result
+            try:
+                record_path.write_text(json.dumps(record), encoding="utf-8")
+                fixed += 1
+            except OSError:
+                continue
+    return fixed
