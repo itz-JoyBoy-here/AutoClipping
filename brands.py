@@ -4,7 +4,7 @@ import math
 import re
 import threading
 
-KEYS=('caption_font','caption_size','caption_color','caption_active','caption_outline','caption_max_words')
+KEYS=('caption_font','caption_size','caption_color','caption_active','caption_outline','caption_max_words','caption_case','caption_shadow')
 FONTS=('Arial','Arial Black','Impact','Verdana','Georgia','Nirmala UI','DejaVu Sans','Liberation Sans')
 
 def appearance(body):
@@ -17,6 +17,11 @@ def appearance(body):
         elif key in ('caption_color','caption_active','caption_outline'):
             if not isinstance(value,str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',value):raise ValueError('Choose a six-digit caption colour.')
             value=value.upper()
+        elif key=='caption_case':
+            if value not in ('upper','lower','mixed'):raise ValueError('Caption case must be upper, lower or mixed.')
+        elif key=='caption_shadow':
+            if value not in (0,1,'0','1',True,False):raise ValueError('Caption shadow must be on or off.')
+            value=int(value)
         else:
             value=float(value)
             lo,hi=(24,140) if key=='caption_size' else (1,12)

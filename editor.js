@@ -41,7 +41,7 @@
   const SIZES = [['S', 44], ['M', 58], ['L', 74], ['XL', 92]];
   const LOOKS = [['Normal', 0, 1, 1, 0], ['Vivid', .02, 1.15, 1.35, .3], ['Bright', .1, 1.05, 1.1, .1], ['Moody', -.08, 1.2, .85, .2], ['Sharp', 0, 1.1, 1, .9]];
   const VOLUMES = [['Mute', 0], ['50%', .5], ['100%', 1], ['150%', 1.5]];
-  const CAPTION_BRAND_KEYS = ['caption_font', 'caption_size', 'caption_color', 'caption_active', 'caption_outline', 'caption_max_words'];
+  const CAPTION_BRAND_KEYS = ['caption_font', 'caption_size', 'caption_color', 'caption_active', 'caption_outline', 'caption_max_words', 'caption_case', 'caption_shadow'];
   const RECIPES = {
     gaming: { label: 'Gaming neon', caption_style: 'gta', caption_max_words: 3, hook_style: 'neon' },
     dialogue: { label: 'Clean dialogue', caption_style: 'clean', caption_max_words: 5, hook_style: 'box' },
@@ -173,7 +173,7 @@
     st = {
       caption_style: STYLES[s.caption_style] ? s.caption_style : 'karaoke', captions: s.captions !== false, caption_y: s.caption_y || 1450, layout: s.layout || 'stack', aspect: s.aspect || 'vertical',
       resolution: Number(s.resolution || 1080), fps: Number(s.fps || 30), voice_volume: s.voice_volume == null ? 1 : Number(s.voice_volume), caption_font: s.caption_font || '', caption_size: s.caption_size || '',
-      caption_color: s.caption_color || '', caption_active: s.caption_active || '', caption_outline: s.caption_outline || '', caption_max_words: s.caption_max_words || '',
+      caption_color: s.caption_color || '', caption_active: s.caption_active || '', caption_outline: s.caption_outline || '', caption_max_words: s.caption_max_words || '', caption_case: s.caption_case || '', caption_shadow: s.caption_shadow == null ? '' : s.caption_shadow,
       hook: s.hook || '', hook_enabled: s.hook_enabled !== false, hook_style: s.hook_style || 'impact', hook_size: Number(s.hook_size || 100), hook_font: s.hook_font || '', hook_color: s.hook_color || '', hook_duration: Number(s.hook_duration || 4), hook_background: s.hook_background !== false, fade_inout: !!s.fade_inout, top: Number(s.top || 0.32),
       cam: s.cam || { x: 0, y: 0, w: .3, h: .3 }, game: s.game || { x: 0, y: 0, w: 1, h: 1 },
       cam_brightness: s.cam_brightness == null ? 0 : s.cam_brightness, cam_contrast: s.cam_contrast == null ? 1 : s.cam_contrast, cam_saturation: s.cam_saturation == null ? 1 : s.cam_saturation, cam_clarity: s.cam_clarity == null ? 0 : s.cam_clarity,
@@ -263,6 +263,8 @@
     cap.style.display = ''; cap.style.top = clamp(100 * st.caption_y / 1920, 15, 92) + '%';
     cap.style.fontFamily = st.caption_font ? '"' + st.caption_font + '",sans-serif' : '';
     cap.style.fontSize = ((st.caption_size || 58) / 58) * 0.95 + 'em';
+    cap.style.textTransform = st.caption_case === 'upper' ? 'uppercase' : (st.caption_case === 'lower' ? 'lowercase' : 'none');
+    cap.style.textShadow = Number(st.caption_shadow) === 0 ? 'none' : '';
     if (idx < 0) { cap.innerHTML = '<span class="ghost">⇕ drag captions</span>'; return; }
     const per = Number(st.caption_max_words) || (st.caption_style === 'oneword' ? 1 : 4), from = idx - (idx % per);
     cap.innerHTML = rw.slice(from, from + per).map((w, i) => '<span style="' + base + ';' + (st.caption_color ? 'color:' + st.caption_color + ';' : '') + (from + i === idx ? hi + ';' + (st.caption_active ? 'color:' + st.caption_active : '') : '') + '">' + esc(w.text) + '</span>').join(' ');
@@ -482,6 +484,8 @@
     else if ((b = q('[data-size]'))) commit(() => { st.caption_size = b.dataset.size ? Number(b.dataset.size) : ''; });
     else if ((b = q('[data-words]'))) commit(() => { st.caption_max_words = Number(b.dataset.words); });
     else if ((b = q('[data-font]'))) commit(() => { st.caption_font = b.dataset.font; });
+    else if ((b = q('[data-case]'))) commit(() => { st.caption_case = b.dataset.case; });
+    else if ((b = q('[data-shadow]'))) commit(() => { st.caption_shadow = b.dataset.shadow === '' ? '' : Number(b.dataset.shadow); });
     else if ((b = q('[data-color]'))) commit(() => { const [k, c] = b.dataset.color.split(':'); st[k] = (st[k] || '').toUpperCase() === c ? '' : c; });
     else if ((b = q('[data-aspect]'))) commit(() => { st.aspect = b.dataset.aspect; });
     else if ((b = q('[data-preset]'))) commit(() => { st.aspect = 'vertical'; st.resolution = 1080; st.fps = 30; st.preset = b.dataset.preset; });
@@ -608,7 +612,7 @@
   async function exportNow() {
     if (!st || !dirty()) return;
     const scope = (document.querySelector('input[name=ed-scope]:checked') || {}).value || 'one', changes = {};
-    ['caption_style', 'captions', 'caption_y', 'voice_volume', 'caption_font', 'caption_size', 'caption_color', 'caption_active', 'caption_outline', 'caption_max_words', 'resolution', 'fps', 'layout', 'aspect', 'hook', 'hook_enabled', 'hook_style', 'hook_size', 'hook_font', 'hook_color', 'hook_duration', 'hook_background', 'fade_inout', 'top', 'cam', 'game', 'cam_brightness', 'cam_contrast', 'cam_saturation', 'cam_clarity', 'censor_mode', 'censor_words', 'clip_progress', 'loop_end'].forEach(k => { changes[k] = st[k]; });
+    ['caption_style', 'captions', 'caption_y', 'voice_volume', 'caption_font', 'caption_size', 'caption_color', 'caption_active', 'caption_outline', 'caption_max_words', 'caption_case', 'caption_shadow', 'resolution', 'fps', 'layout', 'aspect', 'hook', 'hook_enabled', 'hook_style', 'hook_size', 'hook_font', 'hook_color', 'hook_duration', 'hook_background', 'fade_inout', 'top', 'cam', 'game', 'cam_brightness', 'cam_contrast', 'cam_saturation', 'cam_clarity', 'censor_mode', 'censor_words', 'clip_progress', 'loop_end'].forEach(k => { changes[k] = st[k]; });
     const body = { file, scope, changes }, o = JSON.parse(original);
     const cut = JSON.stringify(o.pieces) !== JSON.stringify(st.pieces);
     const cues = (st.effect_cues || []).filter(cue => cue.at < length());

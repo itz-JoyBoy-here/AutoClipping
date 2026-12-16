@@ -220,6 +220,8 @@ def write(words,style,folder,name,hook='',position=1450,hook_y=300,width=1080,he
          'Style: Main,Arial,72,&H00FFFFFF,&H0000FFFF,&H00100B18,&H99000000,-1,0,0,0,100,100,0,0,1,5,2,5,50,50,0,1',
          '[Events]','Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text']
     ass.insert(8,'Style: Boxed,Arial,72,&H00FFFFFF,&H0000FFFF,&H00181018,&H00000000,-1,0,0,0,100,100,0,0,3,14,0,5,50,50,0,1')
+    if custom.get('caption_shadow')==0:
+        ass[7]=ass[7].replace(',1,5,2,5,',',1,5,0,5,')
     if custom.get('caption_font'):
         ass[7]=ass[7].replace('Main,Arial,','Main,'+custom['caption_font']+',');ass[8]=ass[8].replace('Boxed,Arial,','Boxed,'+custom['caption_font']+',')
     flags=STYLE_FLAGS.get(style,{})
@@ -240,7 +242,8 @@ def write(words,style,folder,name,hook='',position=1450,hook_y=300,width=1080,he
         active=ass_color(custom['caption_active']) if 'caption_active' in custom else active
         if 'caption_outline' in custom:extra+=BS+'3c'+ass_color(custom['caption_outline'])
         size=round(custom.get('caption_size',size)*scale)
-        cs=(lambda v:v.lower()) if (style=='clean' or flags.get('lower')) else ((lambda v:v) if flags.get('mixed') else (lambda v:v.upper()))
+        case=custom.get('caption_case')
+        cs=(lambda v:v.lower()) if case=='lower' else ((lambda v:v) if case=='mixed' else ((lambda v:v.upper()) if case=='upper' else ((lambda v:v.lower()) if (style=='clean' or flags.get('lower')) else ((lambda v:v) if flags.get('mixed') else (lambda v:v.upper())))))
         ev_style=flags.get('style','Main');at=flags.get('active_tags','');rt=flags.get('rest_tags','')
         pos=BS+'pos('+str(width//2)+','+str(position)+')'+BS+'fs'+str(size)+extra
         if anim=='full_line' or (style=='clean' and anim=='highlight' and 'caption_active' not in custom):
