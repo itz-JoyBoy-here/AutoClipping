@@ -352,6 +352,13 @@ def attach(app,data,state,probe,export,save):
                     if result['status']!='done':raise RuntimeError(result.get('error','Export failed'))
                     old['superseded_by']=child
                     path=store.record_path(data,file);temp=path.with_suffix('.json.tmp')
+                    # The new version carries the ready mark (and lands in
+                    # ready_to_post); move the superseded file back to
+                    # exports/ so ready_to_post only holds current clips.
+                    if (old.get('settings') or {}).get('ready'):
+                        try:store.set_ready(data,file,False)
+                        except Exception:pass
+                        old=json.loads(path.read_text(encoding='utf-8'));old['superseded_by']=child
                     temp.write_text(json.dumps(old,ensure_ascii=False,indent=2),encoding='utf-8');temp.replace(path)
                     clips.append({'file':child,'previous':file,'was':ancestors(data,file),'title':settings.get('title','Edited clip'),'srt':result.get('srt')})
                     save(job,{'clips':clips,'progress':(i+1)/len(prepared),'stage':f'Updated {i+1}/{len(prepared)}'})

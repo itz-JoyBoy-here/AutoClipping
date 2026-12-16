@@ -120,8 +120,10 @@ def media(data, file_id):
             title = None
         if title:
             stem = slug(title)
-            exports_root = data / "exports"
-            if exports_root.exists():
+            for root_name in ("exports", "ready_to_post"):
+                exports_root = data / root_name
+                if not exports_root.exists():
+                    continue
                 for candidate in sorted(exports_root.rglob(stem + "*.mp4")):
                     if candidate.stem == stem or candidate.stem.startswith(stem + "_"):
                         return candidate
@@ -223,11 +225,24 @@ def slug(title, fallback="clip"):
     return (text[:60].strip("_") or fallback)
 
 
-def export_path(data, title):
-    """Next free ready-to-post filename for a title: name.mp4, name-1.mp4, name-2.mp4..."""
-    folder_path = exports(data)
+def _clip_names(data):
+    """Every clip filename in exports/ and ready_to_post/ (names must stay
+    unique across both, since clips are looked up by name in either)."""
+    names = set()
+    for root_name in ("exports", "ready_to_post"):
+        root = Path(data) / root_name
+        if root.exists():
+            names.update(f.name for f in root.rglob("*.mp4"))
+    return names
+
+
+def export_path(data, title, ready=False):
+    """Next free clip filename for a title: name.mp4, name_1.mp4, name_2.mp4...
+    A clip already marked ready re-exports straight into ready_to_post/<date>/
+    so the green toggle and the folder never disagree."""
+    folder_path = folder(data, "ready_to_post") if ready else exports(data)
     base_name = slug(title)
-    taken = {f.name for f in (Path(data) / "exports").rglob("*.mp4")}
+    taken = _clip_names(data)
     candidate = folder_path / (base_name + ".mp4")
     version = 1
     while candidate.name in taken:
@@ -369,7 +384,7 @@ def rename_exports(data):
         if result.get("status") != "done":
             continue
         file_id = record_path.stem
-        current = _find(data, result.get("export_name") or (file_id + ".mp4"), ("exports",))
+        current = _find(data, result.get("export_name") or (file_id + ".mp4"), ("exports", "ready_to_post"))
         if not current.exists() or not _HEX.match(current.stem):
             continue
         title = (record.get("settings") or {}).get("title") or "clip"
@@ -377,7 +392,7 @@ def rename_exports(data):
         # keep the clip in its own date folder, only the name changes
         destination = current.parent / destination.name
         version = 1
-        taken = {f.name for f in (data / "exports").rglob("*.mp4")}
+        taken = _clip_names(data)
         while destination.name in taken:
             destination = current.parent / ("%s_%d.mp4" % (slug(title), version))
             version += 1
@@ -397,7 +412,7 @@ def underscore_names(data):
     """Rename hyphen-named exports/sources to underscores, updating records."""
     data = Path(data)
     renamed = 0
-    for root_name in ("exports", "sources"):
+    for root_name in ("exports", "ready_to_post", "sources"):
         root = data / root_name
         if not root.exists():
             continue
@@ -517,7 +532,7 @@ def rename_clip(data, file_id, title):
     moved = []
     export_file = media(data, file_id)
     if export_file.exists() and export_file.stem != new_stem:
-        taken = {f.name for f in (data / "exports").rglob("*.mp4")}
+        taken = _clip_names(data)
         candidate = export_file.with_name(new_stem + export_file.suffix)
         version = 1
         while candidate.name in taken and candidate != export_file:

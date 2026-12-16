@@ -186,7 +186,7 @@ def start_export(b,job=None):
  except (ValueError,TypeError,OverflowError) as e:raise HTTPException(400,str(e))
  try:plan=styling.plan(b,DATA)
  except ValueError as e:raise HTTPException(400,str(e))
- job=job or uuid.uuid4().hex;out=store.export_path(DATA,b.get('title') or b.get('hook') or 'clip');state[job]={'status':'running','message':'Preparing export'}
+ job=job or uuid.uuid4().hex;out=store.export_path(DATA,b.get('title') or b.get('hook') or 'clip',ready=bool(b.get('ready')));state[job]={'status':'running','message':'Preparing export'}
  def work():
   try:
    words=[]

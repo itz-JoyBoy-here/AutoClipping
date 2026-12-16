@@ -217,3 +217,32 @@ class ReadyToggleTests(unittest.TestCase):
             self.assertEqual(out["folder"], "exports/2026-12-16")
             self.assertTrue(exp.exists())
             self.assertFalse(_json.loads(rec.read_text())["settings"]["ready"])
+
+
+class ReadyReexportTests(unittest.TestCase):
+    def test_ready_reexport_lands_in_ready_to_post_and_names_stay_unique(self):
+        import json as _json
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp); store.ensure(data)
+            today = time.strftime('%Y-%m-%d')
+            # existing ready clip
+            ready_dir = data / "ready_to_post" / "2026-12-16"; ready_dir.mkdir(parents=True)
+            (ready_dir / "my_clip.mp4").write_bytes(b"old")
+            # re-export of a ready clip goes to ready_to_post/<today>, versioned
+            out = store.export_path(data, "My clip", ready=True)
+            self.assertEqual(out.parent.parent.name, "ready_to_post")
+            self.assertEqual(out.parent.name, today)
+            self.assertEqual(out.name, "my_clip_1.mp4")
+            out.write_bytes(b"new")
+            # a normal export of same title must not reuse either name
+            out2 = store.export_path(data, "My clip")
+            self.assertEqual(out2.parent.parent.name, "exports")
+            self.assertEqual(out2.name, "my_clip_2.mp4"); out2.write_bytes(b"y")
+            # rename must not collide with a ready_to_post name either
+            rec = store.records(data) / "def456.json"
+            exp = store.exports(data) / "other.mp4"; exp.write_bytes(b"x")
+            rec.write_text(_json.dumps({"settings": {"title": "Other"},
+                                         "result": {"status": "done", "export_name": "other.mp4"}}))
+            store.rename_clip(data, "def456", "My clip")
+            renamed = _json.loads(rec.read_text())["result"]["export_name"]
+            self.assertEqual(renamed, "my_clip_3.mp4")
