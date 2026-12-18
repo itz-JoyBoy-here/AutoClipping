@@ -180,3 +180,9 @@ details.lite summary small{color:var(--muted);margin-left:6px}
 .ready-toggle input:checked{background:#16a34a}
 .ready-toggle input:checked::after{left:17px;background:#fff}
 .ready-toggle.on{color:#4ade80;font-weight:700}
+
+#upload-card{display:flex;gap:14px;align-items:center;margin:14px 0;padding:12px;border:1px solid #16a34a;border-radius:13px;background:#0f1f16}
+#upload-card[hidden]{display:none}
+#upload-preview{width:220px;max-height:150px;border-radius:9px;background:#000}
+#upload-card b{display:block;font-size:14px}
+#upload-card small{color:#4ade80;font-size:12px}

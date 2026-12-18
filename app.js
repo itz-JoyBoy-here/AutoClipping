@@ -45,6 +45,10 @@ const fname=$('file').files[0].name;
 $('link-status').textContent='✓ Uploaded: '+fname+' · '+fmt(j.duration)+' · preview below';
 status('✓ Video uploaded successfully. Preview below — draw the facecam and gameplay areas, then Make clips.');
 v.scrollIntoView({behavior:'smooth',block:'center'});
+$('upload-card').hidden=false;$('upload-preview').src='/media/'+j.id;
+$('upload-name').textContent='✓ '+fname;
+$('upload-meta').textContent='Uploaded successfully · '+fmt(j.duration)+' · preview here, then press Make clips';
+$('upload-card').scrollIntoView({behavior:'smooth',block:'center'});
 uploadFrames(j);}catch(e){status(e.message);}};
 function showHighlights(jobs){highlights=jobs.flatMap(job=>(job.clips||[]).map(clip=>({...clip,job:job.job||job.id,video:job.title})));highlights=highlights.filter(h=>Number.isFinite(h.start)&&Number.isFinite(h.end));const select=$('recent');select.replaceChildren();if(!highlights.length){const option=document.createElement('option');option.textContent='No highlights yet — add a video and Find highlights';select.append(option);}highlights.forEach((h,index)=>{const option=document.createElement('option');option.value=index;option.textContent=h.start.toFixed(1)+'–'+h.end.toFixed(1)+'s · '+h.title+(h.score!==undefined?' · activity '+h.score:'');select.append(option);});}
 async function openHighlight(){const h=highlights[Number($('recent').value)];if(!h)return;const j=await request('/highlight-source',{job:h.job});setSource(j,h.start);setRange(h.start,h.end);status('Moment loaded. Review the source and selected areas.');}
