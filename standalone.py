@@ -226,7 +226,7 @@ def attach(app,DATA,state,probe):
         def work():
             began=time.monotonic()
             try:
-                source_id,p=download(url,job,body.get('source_height')) if url else (src.stem,src)
+                source_id,p=download(url,job,body.get('source_height')) if url else (str(body.get('id')) if str(body.get('id') or '').isalnum() else src.stem,src)
                 meta=probe(p)
                 state[job].update(source_id=source_id,stage='Scanning movement and audio locally',progress=.3)
                 def report(seconds):state[job].update(progress=min(.95,.3+.65*seconds/max(meta['duration'],1)),stage=f'Scanning movement + audio: {int(seconds)} / {int(meta["duration"])} seconds')

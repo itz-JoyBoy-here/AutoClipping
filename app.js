@@ -40,7 +40,7 @@ button.onclick=()=>{v.currentTime=times[i];document.querySelectorAll('.frame-btn
 host.append(button);}catch(e){}grab(i+1);};v.addEventListener('seeked',seek);v.currentTime=times[i];};
 const start=()=>{v.removeEventListener('loadeddata',start);grab(0);};
 if(v.readyState>=2)grab(0);else v.addEventListener('loadeddata',start);}
-$('file').onchange=async()=>{try{if(!$('file').files[0])return;++importToken;pendingImport=null;id=null;still=null;$('make-results').hidden=true;$('link').disabled=false;$('frames').replaceChildren();status('Uploading source…');const form=new FormData();form.append('file',$('file').files[0]);const response=await fetch('/upload',{method:'POST',body:form});const j=await response.json();if(!response.ok)throw Error(j.detail);$('url').value='';setSource(j);setRange(0,Math.min(30,j.duration));
+$('file').onchange=async()=>{try{if(!$('file').files[0])return;++importToken;pendingImport=null;id=null;still=null;$('make-results').hidden=true;if($('resume-make'))$('resume-make').hidden=true;$('link').disabled=false;$('frames').replaceChildren();status('Uploading source…');const form=new FormData();form.append('file',$('file').files[0]);const response=await fetch('/upload',{method:'POST',body:form});const j=await response.json();if(!response.ok)throw Error(j.detail);$('url').value='';setSource(j);setRange(0,Math.min(30,j.duration));
 const fname=$('file').files[0].name;
 $('link-status').textContent='✓ Uploaded: '+fname+' · '+fmt(j.duration)+' · preview below';
 status('✓ Video uploaded successfully. Preview below — draw the facecam and gameplay areas, then Make clips.');
@@ -49,7 +49,7 @@ $('upload-card').hidden=false;$('upload-preview').src='/media/'+j.id;
 $('upload-name').textContent='✓ '+fname;
 $('upload-meta').textContent='Uploaded successfully · '+fmt(j.duration)+' · preview here, then press Make clips';
 $('upload-card').scrollIntoView({behavior:'smooth',block:'center'});
-uploadFrames(j);}catch(e){status(e.message);}};
+uploadFrames(j);}catch(e){status(e.message);}finally{$('file').value='';}};
 function showHighlights(jobs){highlights=jobs.flatMap(job=>(job.clips||[]).map(clip=>({...clip,job:job.job||job.id,video:job.title})));highlights=highlights.filter(h=>Number.isFinite(h.start)&&Number.isFinite(h.end));const select=$('recent');select.replaceChildren();if(!highlights.length){const option=document.createElement('option');option.textContent='No highlights yet — add a video and Find highlights';select.append(option);}highlights.forEach((h,index)=>{const option=document.createElement('option');option.value=index;option.textContent=h.start.toFixed(1)+'–'+h.end.toFixed(1)+'s · '+h.title+(h.score!==undefined?' · activity '+h.score:'');select.append(option);});}
 async function openHighlight(){const h=highlights[Number($('recent').value)];if(!h)return;const j=await request('/highlight-source',{job:h.job});setSource(j,h.start);setRange(h.start,h.end);status('Moment loaded. Review the source and selected areas.');}
 $('import').onclick=()=>openHighlight().catch(e=>status(e.message));

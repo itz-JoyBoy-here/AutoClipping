@@ -305,7 +305,8 @@ def attach(app, data):
     @app.post('/facecam/detect')
     def facecam_detect(b: dict):
         sid = str(b.get('id', ''))
-        p = Path(data) / (sid + '.mp4')
+        import store
+        p = store.source(data, sid) if sid.isalnum() else Path(data) / (sid + '.mp4')
         if not sid.isalnum() or not p.exists():
             raise HTTPException(400, 'Add a video first (wait for the download to finish).')
         try:
