@@ -16,7 +16,7 @@ const hms=t=>{const p=String(t).trim().split(':').map(Number);if(!p.length||p.le
 const fmt=s=>{s=Math.round(s);return Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
 $('range-go').onclick=()=>{const a=hms($('range-start').value),b=hms($('range-end').value);if(!(b>a)){$('range-text').textContent='End must be later than start (use h:mm:ss).';return;}$('link').onclick(null,{start:a,end:b});};
 $('link').onclick=async(_e,range)=>{
- const url=$('url').value.trim();if(!url){status('Paste a video link first.');return;}$('range-pick').hidden=true;
+ const url=$('url').value.trim();if(!url){if(id){$('link-status').textContent='Uploaded video ready · '+fmt(sourceDuration)+' · preview below. Draw areas, then Make clips.';status('Uploaded video is ready. Preview is below.');v.scrollIntoView({behavior:'smooth',block:'center'});return;}status('Paste a video link or upload a video first.');return;}$('range-pick').hidden=true;
  if(!range&&$('part-end').value.trim()){const a=hms($('part-start').value),b=hms($('part-end').value);if(!(b>a)){$('link-status').textContent='Part: To must be later than From (h:mm:ss).';return;}range={start:a,end:b};}
  const token=++importToken;id=null;still=null;clearWords();$('frames').replaceChildren();$('link').disabled=true;$('progress-wrap').hidden=false;$('progress').style.width='2%';$('link-status').textContent='Getting early source frames…';
  const operation=(async()=>{const {job}=await request('/link',{url,source_height:Number(($('srcq')||{}).value)||1080,...(range||{})});let completed=false;
@@ -32,7 +32,20 @@ $('link').onclick=async(_e,range)=>{
  try{await operation;}catch(e){$('link-status').textContent=e.message;status(e.message);}finally{if(token===importToken){pendingImport=null;$('link').disabled=false;}}
  if(token===importToken&&id&&$('auto-analyze').checked&&!$('analyze').disabled)await $('analyze').onclick();
 };
-$('file').onchange=async()=>{try{if(!$('file').files[0])return;++importToken;pendingImport=null;id=null;still=null;$('link').disabled=false;$('frames').replaceChildren();status('Uploading source…');const form=new FormData();form.append('file',$('file').files[0]);const response=await fetch('/upload',{method:'POST',body:form});const j=await response.json();if(!response.ok)throw Error(j.detail);$('url').value='';setSource(j);setRange(0,Math.min(30,j.duration));$('link-status').textContent='File ready';status('Draw the facecam and gameplay areas.');}catch(e){status(e.message);}};
+function uploadFrames(j){const times=[0.1,0.3,0.5,0.75].map(f=>Math.max(0.1,j.duration*f));const host=$('frames');host.replaceChildren();
+const grab=i=>{if(i>=times.length)return;const seek=()=>{v.removeEventListener('seeked',seek);try{const cv=document.createElement('canvas');cv.width=320;cv.height=Math.max(1,Math.round(320*v.videoHeight/v.videoWidth));cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
+const button=document.createElement('button');button.className='frame-btn';const img=document.createElement('img');img.src=cv.toDataURL('image/jpeg',0.8);img.alt='Uploaded frame at '+Math.round(times[i])+' seconds';
+const label=document.createElement('small');label.textContent=Math.round(times[i])+'s';button.append(img,label);
+button.onclick=()=>{v.currentTime=times[i];document.querySelectorAll('.frame-btn').forEach(b=>b.classList.remove('active'));button.classList.add('active');};
+host.append(button);}catch(e){}grab(i+1);};v.addEventListener('seeked',seek);v.currentTime=times[i];};
+const start=()=>{v.removeEventListener('loadeddata',start);grab(0);};
+if(v.readyState>=2)grab(0);else v.addEventListener('loadeddata',start);}
+$('file').onchange=async()=>{try{if(!$('file').files[0])return;++importToken;pendingImport=null;id=null;still=null;$('link').disabled=false;$('frames').replaceChildren();status('Uploading source…');const form=new FormData();form.append('file',$('file').files[0]);const response=await fetch('/upload',{method:'POST',body:form});const j=await response.json();if(!response.ok)throw Error(j.detail);$('url').value='';setSource(j);setRange(0,Math.min(30,j.duration));
+const fname=$('file').files[0].name;
+$('link-status').textContent='✓ Uploaded: '+fname+' · '+fmt(j.duration)+' · preview below';
+status('✓ Video uploaded successfully. Preview below — draw the facecam and gameplay areas, then Make clips.');
+v.scrollIntoView({behavior:'smooth',block:'center'});
+uploadFrames(j);}catch(e){status(e.message);}};
 function showHighlights(jobs){highlights=jobs.flatMap(job=>(job.clips||[]).map(clip=>({...clip,job:job.job||job.id,video:job.title})));highlights=highlights.filter(h=>Number.isFinite(h.start)&&Number.isFinite(h.end));const select=$('recent');select.replaceChildren();if(!highlights.length){const option=document.createElement('option');option.textContent='No highlights yet — add a video and Find highlights';select.append(option);}highlights.forEach((h,index)=>{const option=document.createElement('option');option.value=index;option.textContent=h.start.toFixed(1)+'–'+h.end.toFixed(1)+'s · '+h.title+(h.score!==undefined?' · activity '+h.score:'');select.append(option);});}
 async function openHighlight(){const h=highlights[Number($('recent').value)];if(!h)return;const j=await request('/highlight-source',{job:h.job});setSource(j,h.start);setRange(h.start,h.end);status('Moment loaded. Review the source and selected areas.');}
 $('import').onclick=()=>openHighlight().catch(e=>status(e.message));
