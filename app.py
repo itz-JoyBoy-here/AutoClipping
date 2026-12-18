@@ -315,7 +315,7 @@ def ai_found(moments,yt_words,duration):
  for m in moments:
   try:s=float(m['start']);e=float(m['end'])
   except (KeyError,TypeError,ValueError):continue
-  if not(math.isfinite(s) and math.isfinite(e)) or not 0<=s<e or s>=duration or e-s>180:continue
+  if not(math.isfinite(s) and math.isfinite(e)) or not 0<=s<e or s>=duration or (e-s>180 and not m.get('whole')):continue
   e=min(e,duration)
   if m.get('snap') and yt_words:      # one time was given: start there, run the usual length, but finish the sentence
    ext=captions_yt.window(yt_words,s,min(duration,e+8))
@@ -341,7 +341,7 @@ def start_make(b, previous=None):
   free_=shutil.disk_usage(DATA).free
  if free_<2*1024**3:raise HTTPException(507,'Your disk is almost full (%.1f GB free). Open Storage in the left sidebar and press the clean-up buttons, then press Make clips again. Disk bhar gayi hai: left mein Storage kholo aur clean-up dabao.'%(free_/1024**3))
  try:
-  count=max(1,min(12,int(b.get('count',4))));raw_max=float(b.get('max_len',b.get('length',60)));raw_min=float(b.get('min_len',30))
+  count=max(0,min(12,int(b.get('count',4))));raw_max=float(b.get('max_len',b.get('length',60)));raw_min=float(b.get('min_len',30))
   if not (math.isfinite(raw_max) and math.isfinite(raw_min)):raise ValueError()
   max_len=max(10,min(180,raw_max));min_len=max(5,min(max_len,raw_min))
  except (TypeError,ValueError,OverflowError):raise HTTPException(400,'Choose a valid clip count and length range.')
@@ -359,8 +359,22 @@ def start_make(b, previous=None):
  try:focus_brief,include_phrases,exclude_phrases=curation.focus_settings(b)
  except ValueError as error:raise HTTPException(400,str(error))
  exact_time=False;part_window=None
+ caption_only=(count==0)
+ if caption_only and not moments:
+  _dur0=0
+  try:
+   if url:
+    import prefetch as _pf
+    _info,_rw=_pf.get(url)
+    if not _info:
+     with _yt({'skip_download':True}) as _y:_info=_y.extract_info(url,download=False)
+    _dur0=float((_info or {}).get('duration') or 0)
+   elif src0:_dur0=float(probe(src0).get('duration') or 0)
+  except Exception:_dur0=0
+  if _dur0>0:
+   moments=[{'start':0,'end':_dur0,'snap':False,'whole':True,'title':''}];count=1;exact_time=True
  # >2 h stream: create ALL segments and queue them BEFORE segment 1 starts processing
- if not moments and not b.get('segment') and b.get('from_s') is None:
+ if not caption_only and not moments and not b.get('segment') and b.get('from_s') is None:
   _dur0=0
   try:
    if url:
