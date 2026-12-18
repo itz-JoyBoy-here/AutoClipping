@@ -66,6 +66,7 @@ async def upload(file:UploadFile=File(...)):
 def media(id:str):
  if not id.isalnum():raise HTTPException(404)
  p=store.media(DATA,id)
+ if not p.exists():p=store.source(DATA,id)   # uploaded/imported source preview
  if not p.exists():raise HTTPException(404)
  return FileResponse(p,media_type='video/mp4',filename=p.name)
 @app.get('/cover/{id}')
