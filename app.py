@@ -116,7 +116,13 @@ def library():
       import learn;wt_=st_.get('weights_used') if isinstance(st_.get('weights_used'),dict) else learn.DEFAULT
       sc_=min(99,round(100*learn.score(st_['features'],{k:float(wt_.get(k,learn.DEFAULT[k])) for k in learn.FEATURES})))
      except Exception:sc_=None
-    records.append({'score':sc_,'score_parts':st_.get('viral_parts') or {},'id':f.stem,'title':j.get('settings',{}).get('title') or 'NeonClipping clip','created':f.stat().st_mtime,'meta':result.get('meta',{}),'settings':j.get('settings',{}),'ready':bool(st_.get('ready')),'srt':bool(result.get('srt')) and store.subtitle(DATA,f.stem,'srt').exists(),**app.reedit_metadata(f.stem,j,groups)})
+    desc_=st_.get('description') or ''
+    if not desc_:
+     try:
+      _pf=store._find(DATA,f.stem+'.package.json',('records',))
+      if _pf.is_file():desc_=json.loads(_pf.read_text(encoding='utf-8')).get('description') or ''
+     except (ValueError,OSError):pass
+    records.append({'score':sc_,'score_parts':st_.get('viral_parts') or {},'id':f.stem,'title':j.get('settings',{}).get('title') or 'NeonClipping clip','description':desc_,'created':f.stat().st_mtime,'meta':result.get('meta',{}),'settings':j.get('settings',{}),'ready':bool(st_.get('ready')),'srt':bool(result.get('srt')) and store.subtitle(DATA,f.stem,'srt').exists(),**app.reedit_metadata(f.stem,j,groups)})
   except (ValueError,OSError):pass
  return sorted(records,key=lambda j:j['created'],reverse=True)
 
@@ -128,7 +134,7 @@ def source_range(b):
  except (TypeError,ValueError):raise HTTPException(400,'Invalid time range.')
  if not all(map(math.isfinite,(start,end))) or not 0<=start<end:raise HTTPException(400,'Check start and end times.')
  if end>m['duration']+.1:raise HTTPException(400,f'The saved video is only {m["duration"]:.1f}s long, so the end cannot be later than that. To go further, re-import a longer part of the original video.')
- if end-start>600:raise HTTPException(400,'Choose a clip shorter than 10 minutes.')
+ if end-start>600 and not b.get('whole_video'):raise HTTPException(400,'Choose a clip shorter than 10 minutes.')
  return id,src,m,start,end
 
 @app.post('/transcribe')
@@ -321,7 +327,7 @@ def ai_found(moments,yt_words,duration):
    ext=captions_yt.window(yt_words,s,min(duration,e+8))
    if ext:e=min(duration,s+thought.snap_end(ext,0,e-s,max(8,(e-s)*.6),min(180,(e-s)+8),duration-s))
   w=captions_yt.window(yt_words,s,e) if yt_words else None
-  out.append({'start':s,'end':e,'score':50,'rank':.5,'title':str(m.get('title') or '')[:90],'hook':str(m.get('hook') or '')[:90],'transcript':' '.join(str(x['text']) for x in w) if w else '','words':w or None,'features':{'llm':.85},'reason':'The time you asked for' if 'snap' in m else 'Picked from your AI answer','language':None})
+  out.append({'start':s,'end':e,'score':50,'rank':.5,'title':str(m.get('title') or '')[:90],'hook':str(m.get('hook') or '')[:90],'transcript':' '.join(str(x['text']) for x in w) if w else '','words':w or None,'features':{'llm':.85},'reason':'Whole video, captions only' if m.get('whole') else ('The time you asked for' if 'snap' in m else 'Picked from your AI answer'),'language':None,'whole':bool(m.get('whole'))})
  if not out:raise RuntimeError('None of the pasted moments fit inside this video.')
  return out,('Your time' if any('snap' in m for m in moments) else 'AI answer')
 
@@ -373,6 +379,7 @@ def start_make(b, previous=None):
   except Exception:_dur0=0
   if _dur0>0:
    moments=[{'start':0,'end':_dur0,'snap':False,'whole':True,'title':''}];count=1;exact_time=True
+  else:raise HTTPException(400,'Could not read this video length, so caption-only mode cannot start. Try again, or set Clips to 1 or more.')
  # >2 h stream: create ALL segments and queue them BEFORE segment 1 starts processing
  if not caption_only and not moments and not b.get('segment') and b.get('from_s') is None:
   _dur0=0
@@ -673,7 +680,7 @@ def start_make(b, previous=None):
      done.append(completed[str(i)]);save(job,{'clips':list(done)})
      continue
     save(job,{'stage':f'Preparing clip {i+1}/{len(found)}','phase':'prepare','clip_index':i+1})
-    if (not moments or exact_time) and c.get('transcript') and b.get('hook_enabled') is not False and not (c.get('hook') and c.get('hook_evidence')):      # the judge's hook is already backed by a quote: no second AI call
+    if (not moments or exact_time) and not c.get('whole') and c.get('transcript') and b.get('hook_enabled') is not False and not (c.get('hook') and c.get('hook_evidence')):      # the judge's hook is already backed by a quote: no second AI call
      try:
       import smart
       model=smart._model(b.get('mode') in ('balanced','deep'))
@@ -739,7 +746,7 @@ def start_make(b, previous=None):
      c['highlight_words']=[roman_text(w) for w in c.get('highlight_words') or []];c['description']=roman_text(c.get('description',''))
      if c.get('words') and any(DEVA_RX.search(str(w.get('text',''))) for w in c['words']):lang='hinglish'     # YouTube gave Hindi script although another language was picked
     body={'id':sid2,'start':start,'end':end,'layout':layout_use,'top':(top_h if isinstance(top_h,(int,float)) and .2<=top_h<=.5 else .32),'captions':True,'caption_style':style,'language':language,'hook':(' '.join(to_hinglish(w) for w in c.get('hook','').split()) if lang=='hinglish' else c.get('hook','')),
-          'aspect':b.get('aspect','vertical'),'resolution':b.get('resolution',1080),'fps':b.get('fps',0),'title':c.get('title',''),'viral_score':min(99,c.get('score') or 0),'viral_parts':c.get('parts') or {},'post_caption':post_text(c),'punch_words':c.get('highlight_words') or [],'hashtags':c.get('hashtags') or [],'description':c.get('description',''),'batch_id':job,'source_url':url,'cam':cam_use,'game':game_use,'features':c.get('features'),'weights_used':W,'moment_profile':profile,'focus_brief':focus_brief,'focus_match':c.get('focus_match'),'visual_review':c.get('visual_review')}
+          'aspect':b.get('aspect','vertical'),'resolution':b.get('resolution',1080),'fps':b.get('fps',0),'title':c.get('title',''),'whole_video':bool(c.get('whole')),'viral_score':min(99,c.get('score') or 0),'viral_parts':c.get('parts') or {},'post_caption':post_text(c),'punch_words':c.get('highlight_words') or [],'hashtags':c.get('hashtags') or [],'description':c.get('description',''),'batch_id':job,'source_url':url,'cam':cam_use,'game':game_use,'features':c.get('features'),'weights_used':W,'moment_profile':profile,'focus_brief':focus_brief,'focus_match':c.get('focus_match'),'visual_review':c.get('visual_review')}
     if game_name:body['game_name']=game_name
     full_words=yt_words or checkpoint.get('source_info',{}).get('words') or []
     context_words=[]
@@ -770,6 +777,19 @@ def start_make(b, previous=None):
      save(job,{'stage':f'Fixing caption spelling {i+1}/{len(found)}'})
      body['words'],changed=capfix.fix(body['words'],c.get('title') or title)
      if changed:c['caption_fixes']=changed
+    try:      # description/title must reach the clip itself, not only the package file
+     _pack=c.get('package')
+     _words_text=' '.join(str(w.get('text') or '') for w in (body.get('words') or [])).strip()
+     if c.get('whole') and _words_text and (not _pack or 'no transcript' in (_pack.get('checks') or []) or _pack.get('title') in ('','Clip')):
+      import package as _pkg2
+      _cc=dict(c);_cc['transcript']=_words_text;_cc['words']=body.get('words')
+      _pack=_pkg2.build_package(_cc,game=game_use);c['package']=_pack
+     if _pack:
+      if _pack.get('description') and not c.get('description'):c['description']=_pack['description']
+      if c.get('whole') and _pack.get('title') and _pack['title']!='Clip':c['title']=_pack['title']
+      if _pack.get('hashtags'):c['hashtags']=list(dict.fromkeys(list(c.get('hashtags') or [])+list(_pack['hashtags'])))[:8]
+      body['title']=c.get('title','');body['description']=c.get('description','');body['hashtags']=c.get('hashtags') or [];body['post_caption']=post_text(c)
+    except Exception:pass
     render_ids=checkpoint.setdefault('render_ids',{})
     ej=render_ids.get(str(i))
     if not ej:

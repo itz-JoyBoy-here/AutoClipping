@@ -9,7 +9,6 @@ the model why this clip matters, so it picks the right angle among the
 clip's own lines. Every word of the title, hook and description must
 come from the clip's own transcript: the viewer watches THIS clip, so
 the title must be what THIS clip delivers. A title naming something
-import store
 from another part of the video is dropped, however high its CTR score.
 
 Backend order: (1) Muse cloud through llm.py when it is configured (Meta
@@ -31,6 +30,7 @@ from pathlib import Path
 
 import curation
 import llm
+import store
 from moments import _STOPWORDS
 
 PACKAGE_PROMPT = (
