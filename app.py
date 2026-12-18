@@ -359,6 +359,27 @@ def start_make(b, previous=None):
  try:focus_brief,include_phrases,exclude_phrases=curation.focus_settings(b)
  except ValueError as error:raise HTTPException(400,str(error))
  exact_time=False;part_window=None
+ # >2 h stream: create ALL segments and queue them BEFORE segment 1 starts processing
+ if not moments and not b.get('segment') and b.get('from_s') is None:
+  _dur0=0
+  try:
+   if url:
+    import prefetch as _pf
+    _info,_rw=_pf.get(url)
+    if not _info:
+     with _yt({'skip_download':True}) as _y:_info=_y.extract_info(url,download=False)
+    _dur0=float((_info or {}).get('duration') or 0)
+   elif src0:_dur0=float(probe(src0).get('duration') or 0)
+  except Exception:_dur0=0
+  import segments as _seg0
+  if _dur0>_seg0.SEGMENT_SECONDS:
+   _parts=_seg0.plan(_dur0)
+   for _i,(_fs,_ts) in enumerate(_parts[1:],2):
+    _payload=dict(b);_payload['from_s']=_fs;_payload['to_s']=_ts
+    _payload['segment']={'index':_i,'total':len(_parts),'start':_fs,'end':_ts}
+    app.processing_queue.enqueue('make',_payload)
+   b=dict(b);b['from_s'],b['to_s']=_parts[0]
+   b['segment']={'index':1,'total':len(_parts),'start':_parts[0][0],'end':_parts[0][1]}
  if not moments:      # a time given on its own (focus box) or in 'Only a part of the video' (From/To) means THAT clip, not a hint
   import intent as _intent
   try:fs,ts=float(b.get('from_s')),float(b.get('to_s'))
