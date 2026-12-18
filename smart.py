@@ -251,7 +251,9 @@ def find(src,duration,count,length,report,language=None,data=None,min_len=None,m
         import moments
         window_model = llm.model_name()
         try:
-            window_cuts=moments.select_moments(words,duration,count,model=window_model)
+            _ww=[w for w in words if not window or window[0]-1<=w.get('start',0)<=window[1]] if words else words
+            window_cuts=moments.select_moments(_ww,duration,count,model=window_model)
+            if window:window_cuts=[c for c in window_cuts if c['end']>window[0] and c['start']<window[1]]
         except Exception:
             window_cuts=[]
         for cut in window_cuts:

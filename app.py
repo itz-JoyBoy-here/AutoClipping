@@ -377,7 +377,7 @@ def start_make(b, previous=None):
  if not languages.valid(language):raise HTTPException(400,'Choose Auto, Hinglish or a language from the list.')
  from translit import to_hinglish
  top_h=b.get('top');cam=b.get('cam') or {'x':0,'y':0,'w':.25,'h':.3};game=b.get('game') or {'x':.25,'y':0,'w':.75,'h':1}
- job=uuid.uuid4().hex;save(job,{'id':job,'status':'running','stage':'Starting','phase':'source','progress':0,'clips':[],'source':{'url':url,'id':str(b.get('id') or '')}})
+ job=uuid.uuid4().hex;_sg=b.get('segment') if isinstance(b.get('segment'),dict) else None;save(job,{'id':job,'status':'running','stage':('Segment %s/%s running'%(_sg['index'],_sg['total'])) if _sg else 'Starting','segment':_sg,'phase':'source','progress':0,'clips':[],'source':{'url':url,'id':str(b.get('id') or '')}})
  checkpoint_path=store.records(DATA)/(job+'.resume.json')
  checkpoint=dict(previous or {},request=b)
  def persist():
@@ -387,6 +387,22 @@ def start_make(b, previous=None):
  persist()
  def work():
   began=time.monotonic()
+  def queue_segments(duration):
+   # >2 h stream, no part chosen: clip segment 1 now, queue the rest
+   # (each later segment repeats the previous segment's last 5 minutes).
+   nonlocal part_window
+   import segments as _seg
+   if moments or part_window or b.get('segment') or not duration or duration<=_seg.SEGMENT_SECONDS:return
+   parts=_seg.plan(duration)
+   if len(parts)<2:return
+   part_window=parts[0]
+   save(job,{'segment':{'index':1,'total':len(parts),'start':parts[0][0],'end':parts[0][1]},
+             'stage':_seg.label(1,len(parts),*parts[0])+' running · %d more segment(s) queued'%(len(parts)-1)})
+   for i,(fs,ts) in enumerate(parts[1:],2):
+    payload=dict(b);payload['from_s']=fs;payload['to_s']=ts
+    payload['segment']={'index':i,'total':len(parts),'start':fs,'end':ts}
+    try:app.processing_queue.enqueue('make',payload)
+    except Exception:pass
   try:
    from smart import find
    import games
@@ -418,6 +434,7 @@ def start_make(b, previous=None):
     video_lang=str(info.get('language') or '')
     fast=float(info.get('duration') or 0)>FAST_OVER and not info.get('is_live') and (mode=='fast' or float(info.get('duration') or 0)>LONG_SECONDS);      # over 2 h: always audio-first, the whole file is never downloaded
     title=info.get('title') or ''
+    queue_segments(float(info.get('duration') or 0))
     try:
      from captions_yt import from_info
      yt_words=ready_words or from_info(info);save(job,{'transcript_source':'YouTube captions' if yt_words else 'speech model'})
@@ -542,7 +559,7 @@ def start_make(b, previous=None):
     if url:
      save(job,{'stage':'Downloading source ('+quality_label(src_h)+')','progress':.02});sid,p=app.neon['download'](url,job,src_h)
     else:sid,p=src0.stem,src0
-    meta=probe(p);duration=meta['duration'];save(job,{'source_id':sid,'meta':meta,'stage':'Finding moments','phase':'analyze','progress':.1})
+    meta=probe(p);duration=meta['duration'];queue_segments(duration);save(job,{'source_id':sid,'meta':meta,'stage':'Finding moments','phase':'analyze','progress':.1})
     game_name,game_tags=detect_game();chat_sig=chat_ready()
     found,engine=ai_found(moments,yt_words,duration) if moments else find(p,duration,count,max_len,lambda f,m:save(job,{'stage':m,'progress':.1+.5*f}),language,DATA,min_len,True,yt_words,mode=='deep',W,False,profile,focus_brief,include_phrases,exclude_phrases,game=game_name,heat=heat,chat=chat_sig,whole=flags['whole_pass'] or b.get('whole_pass') is True,rerank_on=flags['rerank'],fair=flags['fair_order'],quality=b.get('mode') in ('balanced','deep'),window=part_window)
     found=choose(found,lambda c:(p,c['start']))
