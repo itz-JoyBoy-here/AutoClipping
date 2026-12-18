@@ -458,7 +458,7 @@ def start_make(b, previous=None):
    completed=previous.get('completed',{}) if cached else {}
    if cached:
     fast=cached['fast'];title=cached['title'];video_lang=cached['language']
-    found=cached['found'];engine=cached['engine'];sid=cached['sid'];p=store._find(DATA,cached['media'],('sources','cache','exports'))
+    found=cached['found'];engine=cached['engine'];sid=cached['sid'] if str(cached.get('sid') or '').isalnum() else (str(b.get('id')) if str(b.get('id') or '').isalnum() else cached['sid']);p=store._find(DATA,cached['media'],('sources','cache','exports'))
     uploader=cached['uploader']
     game_name=cached.get('game_name')
     save(job,{'engine':engine,'stage':'Resuming saved moments','phase':'prepare','candidates':len(found)})
@@ -601,7 +601,7 @@ def start_make(b, previous=None):
    elif not cached:
     if url:
      save(job,{'stage':'Downloading source ('+quality_label(src_h)+')','progress':.02});sid,p=app.neon['download'](url,job,src_h)
-    else:sid,p=src0.stem,src0
+    else:sid,p=(str(b.get('id')) if str(b.get('id') or '').isalnum() else src0.stem),src0   # uploaded source keeps its upload id; the title-named file stem has underscores and export rejects it
     meta=probe(p);duration=meta['duration'];queue_segments(duration);save(job,{'source_id':sid,'meta':meta,'stage':'Finding moments','phase':'analyze','progress':.1})
     game_name,game_tags=detect_game();chat_sig=chat_ready()
     found,engine=ai_found(moments,yt_words,duration) if moments else find(p,duration,count,max_len,lambda f,m:save(job,{'stage':m,'progress':.1+.5*f}),language,DATA,min_len,True,yt_words,mode=='deep',W,False,profile,focus_brief,include_phrases,exclude_phrases,game=game_name,heat=heat,chat=chat_sig,whole=flags['whole_pass'] or b.get('whole_pass') is True,rerank_on=flags['rerank'],fair=flags['fair_order'],quality=b.get('mode') in ('balanced','deep'),window=part_window)
