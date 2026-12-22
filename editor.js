@@ -110,7 +110,9 @@
       readyBox.disabled = true;
       try {
         const r = await req('/clips/' + file + '/ready', { ready: readyBox.checked });
+        $('ed-ready-wrap').dataset.file = file;
         $('ed-ready-wrap').classList.toggle('on', r.ready);
+        if (window.syncReadyToggles) window.syncReadyToggles(file, r.ready);
         $('ed-ready-txt').textContent = r.ready ? 'Ready ✓' : 'Ready';
         note(r.ready ? 'Moved to ' + r.folder : 'Moved back to ' + r.folder);
         loadList();
@@ -207,7 +209,7 @@
     $('ed-count').textContent = info.video_clips > 1 ? '(' + info.video_clips + ')' : '';
     note(''); loadList().then(() => {
       const cur = clips.find(c => c.id === file);
-      const label = $('ed-current'); if (label) label.textContent = cur ? 'Now editing: ' + cur.title : ''; const ti = $('ed-title'); if (ti && cur) ti.value = cur.title; const rb = $('ed-ready'); if (rb && cur) { rb.checked = !!cur.ready; $('ed-ready-wrap').classList.toggle('on', !!cur.ready); $('ed-ready-txt').textContent = cur.ready ? 'Ready ✓' : 'Ready'; }
+      const label = $('ed-current'); if (label) label.textContent = cur ? 'Now editing: ' + cur.title : ''; const ti = $('ed-title'); if (ti && cur) ti.value = cur.title; const rb = $('ed-ready'); if (rb && cur) { $('ed-ready-wrap').dataset.file = file; rb.checked = !!cur.ready; $('ed-ready-wrap').classList.toggle('on', !!cur.ready); $('ed-ready-txt').textContent = cur.ready ? 'Ready ✓' : 'Ready'; }
       const entry = document.querySelector('#ed-list [data-clip="' + file + '"]');
       if (entry) entry.scrollIntoView({ block: 'center' });
     });
