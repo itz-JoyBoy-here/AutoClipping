@@ -218,6 +218,26 @@ class ReadyToggleTests(unittest.TestCase):
             self.assertTrue(exp.exists())
             self.assertFalse(_json.loads(rec.read_text())["settings"]["ready"])
 
+    def test_refresh_ready_rereads_record_over_stale_result_card(self):
+        # A result card rebuilt from an old job/checkpoint carries the flag
+        # from render time (or none at all, pre-Ready-toggle checkpoints).
+        # Toggling Ready in My Clips/Editor afterwards must win.
+        import json as _json
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp); store.ensure(data)
+            rec = store.records(data) / "abc123.json"
+            rec.write_text(_json.dumps({"settings": {"title": "My clip", "ready": True},
+                                         "result": {"status": "done"}}))
+            stale = [{"file": "abc123", "ready": False, "title": "My clip"},
+                     {"file": "def456", "title": "No record, no flag"}]
+            out = store.refresh_ready(data, stale)
+            self.assertTrue(out[0]["ready"])
+            self.assertFalse(out[1]["ready"])
+            self.assertFalse(stale[0]["ready"])  # caller's dict untouched
+            rec.write_text(_json.dumps({"settings": {"ready": False}}))
+            self.assertFalse(store.refresh_ready(data, out)[0]["ready"])
+            self.assertFalse(store.clip_ready(data, "../etc/passwd"))
+
 
 class ReadyReexportTests(unittest.TestCase):
     def test_ready_reexport_lands_in_ready_to_post_and_names_stay_unique(self):

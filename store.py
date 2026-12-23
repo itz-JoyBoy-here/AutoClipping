@@ -206,6 +206,33 @@ def record_path(data, file_id):
     return _find(data, file_id + ".json", ("records",))
 
 
+def clip_ready(data, file_id):
+    """Current Ready flag from the clip's own record (the source of truth).
+
+    Result cards rebuilt from an old job/checkpoint carry the flag as it was
+    when the clip rendered; toggling Ready in My Clips/Editor afterwards
+    must still show correctly there, so callers refresh through this.
+    """
+    if not str(file_id or "").isalnum():
+        return False
+    record = record_path(data, str(file_id))
+    try:
+        settings = json.loads(record.read_text(encoding="utf-8")).get("settings") or {}
+    except (ValueError, OSError):
+        return False
+    return bool(settings.get("ready"))
+
+
+def refresh_ready(data, clips):
+    """Copies of result-card dicts with Ready re-read from each clip record."""
+    refreshed = []
+    for clip in clips or []:
+        if isinstance(clip, dict) and clip.get("file"):
+            clip = {**clip, "ready": clip_ready(data, clip["file"])}
+        refreshed.append(clip)
+    return refreshed
+
+
 def subtitle(data, file_id, kind):
     record = record_path(data, file_id)
     if record.exists():

@@ -678,7 +678,7 @@ def start_make(b, previous=None):
     pool=ThreadPoolExecutor(max_workers=3);sections=[pool.submit(section,i,c) if not finished(i) else None for i,c in enumerate(found)]
    for i,c in enumerate(found):
     if finished(i):
-     done.append(completed[str(i)]);save(job,{'clips':list(done)})
+     done.append(store.refresh_ready(DATA,[completed[str(i)]])[0]);save(job,{'clips':list(done)})
      continue
     save(job,{'stage':f'Preparing clip {i+1}/{len(found)}','phase':'prepare','clip_index':i+1})
     if (not moments or exact_time) and not c.get('whole') and c.get('transcript') and b.get('hook_enabled') is not False and not (c.get('hook') and c.get('hook_evidence')):      # the judge's hook is already backed by a quote: no second AI call
@@ -1035,7 +1035,9 @@ def resume_make(job:str):
 @app.get('/make/{job}')
 def make_status(job:str):
  if job not in state:raise HTTPException(404,'Job unavailable after restart. Please retry.')
- return {**report.note_job_error(state[job]),'can_resume':state[job].get('status')=='error' and store._find(DATA,job+'.resume.json',('records',)).is_file()}
+ row={**report.note_job_error(state[job]),'can_resume':state[job].get('status')=='error' and store._find(DATA,job+'.resume.json',('records',)).is_file()}
+ if row.get('clips'):row['clips']=store.refresh_ready(DATA,row['clips'])   # result cards show the clip record's current Ready, not the render-time flag
+ return row
 @app.get('/status/{id}')
 def status(id:str):return report.note_job_error(state.get(id,{'status':'error','error':'Server restarted. Paste the link again to retry.'}))
 
